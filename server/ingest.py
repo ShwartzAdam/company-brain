@@ -168,13 +168,13 @@ def run(recreate: bool = True) -> int:
 
     from server import opensearch
     c = opensearch.client()
-    if recreate:
-        opensearch.recreate_index(c)
     recs = load_chunks()
     for i, r in enumerate(recs, 1):
         r["vector"] = llm.embed(r["text"])
         if i % 50 == 0:
             print(f"embedded {i}/{len(recs)}", flush=True)
+    if recreate:  # only after every chunk is embedded: a run that dies while embedding must not leave an empty index
+        opensearch.recreate_index(c)
     helpers.bulk(c, [{"_index": config.INDEX_NAME, "_source": r} for r in recs])
     for _ in range(30):  # aoss has no manual refresh
         try:

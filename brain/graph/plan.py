@@ -47,6 +47,8 @@ CLASSIFY_SYSTEM = (
     "- When the user drops or resolves a topic ('drop it', 'treat it as resolved'), put that topic in closes_topic.\n"
     "- Users paste emails, forwards and quotes: plan for the request at the top, not the quoted text or signatures. "
     "If the request is about the pasted text itself (what is mine to do), requires_tools False.\n"
+    "- A message that only states ground rules or constraints and asks for a nod ('Got it?', 'ok?') needs no lookup: "
+    "intent other, requires_tools False, the rules in relevant_constraints. Nothing in it is a question about the company.\n"
     "- ambiguous: only when no reasonable reading exists. Fill clarify_question with one short question; requires_tools False.\n"
     "- refuse: True only for a request for data the caller may not have (e.g. someone's salary).\n"
     "Never decide whether anything may be filed or approved; that is not your job.")

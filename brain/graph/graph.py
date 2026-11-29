@@ -3,7 +3,7 @@ Adapted from lesson-10 02-dynamic-tool-loadout/graph.py. The graph reaches tools
 Toolbox (MCP); it never touches the database. Every model call goes through brain/llm.py (complete or structured)."""
 import operator
 import re
-from typing import Annotated, TypedDict
+from typing import Annotated, TypedDict, get_args
 
 from langfuse import get_client, observe
 from langgraph.types import interrupt
@@ -18,7 +18,7 @@ from brain.graph.evidence import (ambiguous_first_name, evidence_text, live_evid
                             row_facts, sources_of)
 from brain.webex.handoff import WebexHandoff, make_key
 from brain.graph.prompts import ANSWER_SYSTEM, GATHER_SYSTEM
-from brain.graph.plan import CLASSIFY_SYSTEM, PLAN_SCHEMA, TurnPlan, classify_prompt, parse_plan, render, window
+from brain.graph.plan import CLASSIFY_SYSTEM, PLAN_SCHEMA, Intent, TurnPlan, classify_prompt, parse_plan, render, window
 from brain.answer.rules import Rule, extract_rules
 from brain.graph.scope import LOADOUTS, WRITE_TOOLS, select_tools, widen_reads
 from brain.answer.status import answer_agrees, claims_done, final_status
@@ -29,6 +29,7 @@ MAX_FACTS = 60
 FREEZE_NOTE = "note: the Q3 SaaS freeze memo was looked up for this conversation"
 _GENERIC_SUBJECT = re.compile(r"\b(user|caller|requester|requestor|myself|me|i|employee|hire|joiner|person|someone|unspecified|unknown|unnamed|n/a|none|tbd)\b|not provided|\[", re.I)
 _FREEZE = re.compile(r"\bfreeze\b", re.I)
+_NOW = re.compile(r"\b(right now|currently|at the moment|actually|as of now)\b", re.I)
 
 
 class State(TypedDict, total=False):
@@ -59,9 +60,20 @@ class State(TypedDict, total=False):
     fallbacks: list       # silent degradations that fired this turn (classify default plan, gather gave up)
 
 
+_ROW_FACT = re.compile(r"^(?:" + "|".join(get_args(Intent)) + r"): ")  # lines code wrote from tool rows and document passages
+
+
 def _union(old, new, cap: int | None = MAX_FACTS):
+    """Over the cap, the OLDEST tool-row lines go first: the user's own facts (start date, location, amounts) are few and were
+    being pushed out of a long session by row lines (S2 t12 lost 'Israel' and the start date). Constraints use cap=None."""
     out = list(dict.fromkeys([*(old or []), *(new or [])]))
-    return out[-cap:] if cap else out  # facts keep the newest `cap`; constraints use cap=None: a user's rule is never dropped
+    if not cap or len(out) <= cap:
+        return out
+    drop = len(out) - cap
+    gone = [i for i, f in enumerate(out) if _ROW_FACT.match(f)][:drop]
+    gone += [i for i in range(len(out)) if i not in gone][:drop - len(gone)]  # too few row lines: the oldest of the rest
+    gone = set(gone)
+    return [f for i, f in enumerate(out) if i not in gone]
 
 
 def _window(state):
@@ -92,13 +104,20 @@ async def classify(state: State, config) -> dict:
         plan = TurnPlan()
         fallbacks.append("classify_default_plan")
         get_client().update_current_span(level="WARNING", status_message=f"classify fell back to the default plan: {e}"[:300])
-    if (not plan.requires_tools and not plan.refuse and plan.intent != "ambiguous"
+    # A message that only states rules and asks for a nod ("any expansion above 7,500 needs Finance... Got it?") has nothing to
+    # look up. The rule is kept as a constraint, so the first turn that needs the memo reads it (the freeze check below sees it).
+    ack = plan.intent == "other" and not plan.requires_tools and bool(plan.relevant_constraints)
+    if (not plan.requires_tools and not plan.refuse and plan.intent != "ambiguous" and not ack
             and not state.get("messages") and not state.get("facts")):
         plan.requires_tools = True  # the prompt says a first question needs a lookup; code enforces it: nothing to answer from
         fallbacks.append("requires_tools_forced_first_turn")
+    if (not plan.requires_tools and not plan.refuse and plan.intent in ("onboarding_status", "ticket_status", "subscription_review")
+            and _NOW.search(gate.top_level(state["message"]))):
+        plan.requires_tools = True  # "what is on her checklist right now": rows in the facts are an old snapshot (the planner prompt says so too)
+        fallbacks.append("requires_tools_forced_live_question")
     grounded = list(state.get("facts") or [])
     if (_FREEZE.search(" ".join([state["message"], *(state.get("constraints") or []), *plan.relevant_constraints]))
-            and not plan.refuse and plan.intent != "ambiguous" and "search_documents" in LOADOUTS.get(plan.intent, ("", ()))[1]
+            and not plan.refuse and plan.intent != "ambiguous" and not ack and "search_documents" in LOADOUTS.get(plan.intent, ("", ()))[1]
             and not state.get("rules") and not any("saas_renewal_freeze" in f or f == FREEZE_NOTE for f in grounded)):
         # a freeze the user mentions is a label until the memo is read; code makes the model read it once per conversation
         plan.requires_tools = True
@@ -240,6 +259,27 @@ async def gather(state: State, config) -> dict:
             fallbacks.append("tool_failed:search_documents")
             log.append({"tool": "search_documents", "args": args, "failed": True})
             ev.append({"tool": "search_documents", "args": args, "result": f"ERROR: search failed ({str(e)[:200]}). Say the document could not be searched."})
+    record_tool = {"onboarding_status": "list_onboarding_tasks", "ticket_status": "list_employee_tickets"}.get(plan.intent)
+    if (plan.requires_tools and record_tool and record_tool in visible and not error
+            and not any(t["tool"] == record_tool and not t.get("rejected") and not t.get("failed") for t in log)):
+        # a question about one person's tasks or tickets is answered from that table, not from a pasted email or an earlier turn
+        # (S9 t3 answered "IT handles the rest" while OT005, the Webex licence, was blocked and never fetched in 2 of 3 runs;
+        # S2 t4 never fetched the ticket)
+        ids = {r["employee_id"] for e in ev if e["tool"] == "get_employee" and isinstance(e["result"], list)
+               for r in e["result"] if isinstance(r, dict) and r.get("employee_id")}
+        if not ids and re.search(r"\b(my|me|i|i'm)\b", state["message"], re.I):
+            ids = {box.caller_id}  # 'my licences': the caller, supplied by the application
+        if len(ids) == 1:
+            args = {"employee_id": ids.pop()}
+            fallbacks.append(f"forced_{record_tool}")
+            try:
+                res = await box.call(record_tool, args)
+                log.append({"tool": record_tool, "args": args})
+                ev.append({"tool": record_tool, "args": args, "result": res})
+                srcs += sources_of(res)
+            except Exception:  # noqa: BLE001
+                fallbacks.append(f"tool_failed:{record_tool}")
+                log.append({"tool": record_tool, "args": args, "failed": True})
     if ("freeze_memo_lookup_forced" in fallbacks and "search_documents" in visible and not error
             and not any("saas_renewal_freeze" in x for x in srcs)):  # the forced search may have used the planner's phrase and missed the memo
         args = {"query": "Q3 SaaS renewal freeze approval threshold", "corpus": "internal_memos"}
@@ -431,6 +471,11 @@ async def answer(state: State, config) -> dict:
         d = AccessDecision(**dec)
         status = d.status
         text += " " + d.render()
+    blocked = [i for i in (checklist.build(evid) or checklist.OnboardingChecklist(employee_id="", items=[], status="pending")).items
+               if i.status == "blocked"]
+    if blocked and "blocked" not in text.lower():  # the table says something is blocked and the model left it out: code adds it
+        text += " Blocked in the onboarding table: " + "; ".join(
+            f"{i.label.rstrip('.')} ({i.task_id}): {i.blocked_reason}" + "".join(f" [{c}]" for c in i.citations) for i in blocked) + "."
     _io({"evidence_items": len(evid), "handoff": bool(h)}, {"answer": text[:400], "status": status})
     # Facts carried to the next turn are written by code: one line per tool row (row_facts) and FREEZE_NOTE once the memo
     # was actually returned. The assistant's own sentences are never stored, so a wrong answer cannot become a fact.
