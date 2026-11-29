@@ -18,7 +18,21 @@ MODEL_ID = os.getenv("BEDROCK_MODEL_ID", "us.amazon.nova-2-lite-v1:0")
 EMBED_MODEL_ID = os.getenv("BEDROCK_EMBEDDING_MODEL_ID", "amazon.titan-embed-text-v2:0")
 EMBED_DIM = 1024
 OPENSEARCH_COLLECTION = os.getenv("OPENSEARCH_COLLECTION", "company-brain")
-INDEX_NAME = os.getenv("OPENSEARCH_INDEX", "company-brain-docs")
+# Default retrieval setup (docs/RAG-FINDINGS.md: recall@5 0.95 vs 0.87 for the old base index): index company-brain-docs-v2b,
+# built by INGEST_VARIANT=b, searched with RETRIEVAL_VARIANT=c. The old setup stays reachable by env:
+# OPENSEARCH_INDEX=company-brain-docs INGEST_VARIANT=base RETRIEVAL_VARIANT=base.
+INDEX_NAME = os.getenv("OPENSEARCH_INDEX", "company-brain-docs-v2b")
+
+
+def retrieval_variant() -> str:
+    return os.getenv("RETRIEVAL_VARIANT", "c")  # read per call so a test can switch it
+
+
+def ingest_variant() -> str:
+    return os.getenv("INGEST_VARIANT", "b")
+
+
+SEARCH_K = 8  # documents per search_documents call (recall@8 0.97 vs @5 0.95 on the 46 labelled questions)
 MCP_HOST, MCP_PORT = "127.0.0.1", int(os.getenv("MCP_PORT", "9890"))
 MCP_URL = f"http://{MCP_HOST}:{MCP_PORT}/mcp"
 

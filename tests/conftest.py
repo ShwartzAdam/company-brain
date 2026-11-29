@@ -34,6 +34,12 @@ class NoBedrock:
 
 
 @pytest.fixture(autouse=True)
+def base_retrieval(monkeypatch):
+    """The unit tests were written against the base search path; a test of variant c sets it itself."""
+    monkeypatch.setenv("RETRIEVAL_VARIANT", "base")
+
+
+@pytest.fixture(autouse=True)
 def no_bedrock():
     llm.set_backend(NoBedrock())
     yield
