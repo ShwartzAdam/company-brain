@@ -47,5 +47,6 @@ Full rehearsal (27 traces) with the new variant: all trace checks pass, but **M-
 3. Decide on the label overrides with the course expectations in mind (the readme invites reading them critically).
 4. Open indexes `company-brain-docs-v2a` and `-v2b` still exist in OpenSearch; delete `-v2a`.
 5. Not touched: Langfuse follow-ups from issue #13.
+6. Tried and rejected: hiding the variant-b summary line from the answer model (S8 t1 stayed 0/5; the cause was the answer prompt, fixed in PR #37). The summary line stays in the evidence.
 
 Defaults now: `OPENSEARCH_INDEX=company-brain-docs-v2b INGEST_VARIANT=b RETRIEVAL_VARIANT=c`, evidence 12000 characters, k=8. Old setup: `OPENSEARCH_INDEX=company-brain-docs INGEST_VARIANT=base RETRIEVAL_VARIANT=base` (that index is currently empty; `python scripts/ingest.py` refills it with those variables set).
