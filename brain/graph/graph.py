@@ -26,7 +26,7 @@ MAX_FACTS = 60
 FREEZE_NOTE = "note: the Q3 SaaS freeze memo was looked up for this conversation"
 _GENERIC_SUBJECT = re.compile(r"\b(user|caller|requester|requestor|myself|me|i|employee|hire|joiner|person|someone|unspecified|unknown|unnamed|n/a|none|tbd)\b|not provided|\[", re.I)
 _FREEZE = re.compile(r"\bfreeze\b", re.I)
-_NOW = re.compile(r"\b(right now|currently|at the moment|actually|as of now)\b", re.I)
+_NOW = re.compile(r"\b(right now|currently|at the moment|as of now|yet|still|ready)\b|\bbefore the \d", re.I)
 
 
 class State(TypedDict, total=False):
