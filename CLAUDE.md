@@ -20,7 +20,7 @@ not from open-ended prompting. Plan and findings: `docs/PLAN-VALIDATION.md`, `do
 `.env`, keys, tokens, `data/` (restricted documents), `*.db`.
 
 ## Quality gates before every commit
-1. `pytest` green. 2. `scripts/secret_scan.sh` clean. 3. README claims match code.
+1. `pytest` green (offline; it needs `data/`: in a fresh worktree copy it from the main checkout, it stays untracked). 2. `scripts/secret_scan.sh` clean. 3. README claims match code.
 4. The milestone's "done when" is demonstrated, not assumed.
 
 ## Conventions

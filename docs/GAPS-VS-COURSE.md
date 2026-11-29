@@ -1,5 +1,7 @@
 # Where our system differs from the ai-course design, and which failures that explains
 
+> **Snapshot of 2026-11-28.** Some gaps below were closed afterwards (PRs #28-#33); current open findings: `docs/TEST-RUN-2026-11-28.md`.
+
 Written 2026-11-28 from a read-only pass. Nothing was run. Sources read in `ai-course`: lesson 10 (README, RESULTS.md,
 WALKTHROUGH.md, `stage01_policy.py`, `stage03_policy.py`), lesson 12 README, lesson 7 README, and the project spec
 (`PROJECT-DESCRIPTION.md` sections 2, 6.4-6.6, Milestones 2-3, Maya hints). Lessons 6, 8, 9, 11 and 13 were only skimmed.

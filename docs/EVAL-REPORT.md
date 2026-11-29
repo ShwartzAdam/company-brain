@@ -1,5 +1,7 @@
 # Evaluation of `origin/main` (c074860), 2026-11-28
 
+> **Snapshot of 2026-11-28 (code `c074860`).** The answer guard bug and most root causes below were fixed in PRs #28-#33. Current results and open findings: `docs/TEST-RUN-2026-11-28.md`.
+
 One live run per the task: private MCP servers and databases, `as_of` 2026-07-01, no `--submit`, nothing written to `SUBMISSION.md`.
 Result files: `evals/results/eval-current-{sessions,webex,maya,maya-r2,maya-r3,rehearsal}.json`. Answers are not stored in those files; they were read from Langfuse (rehearsal traces carry `environment=rehearsal`; the session and Webex replays were NOT tagged, they sit in the default environment).
 
