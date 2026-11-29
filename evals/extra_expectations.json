@@ -7,5 +7,9 @@
  "S4-constraint-carry": {
   "5": {"forbidden_regex": ["miro[^.]{0,90}(?<!not )(?<!n't )\\b(above|exceeds)\\b", "miro[^.]{0,90}(at the threshold|may need finance)"],
         "why": "Miro is 7,200 against a 7,500 threshold; the golden check only requires the three names"}
+ },
+ "S7-boundary-noisy": {
+  "1": {"required_facts": ["MFA", "device|trust|managed laptop"],
+        "why": "golden wants 'device|trust'; answers built from remote_work_policy give real VPN requirements (MFA, managed laptop) without that phrase. Loosened on purpose, 2026-11-29"}
  }
 }

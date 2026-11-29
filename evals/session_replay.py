@@ -1,7 +1,7 @@
 """Replay golden sessions turn by turn on one thread and check the BINDING fields only
 (required_facts, forbidden_facts, should_use_tools, forbidden_tools, forbidden_sources, expected_sources).
 Live Bedrock + MCP server. Writes evals/results/<label>.json (no answers, no secrets) and can compare it
-with an earlier file; a turn that passed before and fails now is a regression (exit 1).
+with an earlier file. Answers and evidence go to gitignored state/answers/<label>.jsonl. A turn that passed before and fails now is a regression (exit 1).
 
   python evals/session_replay.py                         # all sessions, 1 run
   python evals/session_replay.py S1-quick-policy S3-intent-shift --runs 3 --label step2
@@ -26,6 +26,7 @@ CALLERS = {"S1-quick-policy": ("E010", "UG_REGULAR"), "S3-intent-shift": ("E007"
            "S7-boundary-noisy": ("E004", "UG_HR"), "S8-boundary-heavy-noise": ("E004", "UG_HR")}
 
 
+DUMP: Path | None = None  # set by main(): gitignored local log of answers + evidence (may hold restricted text)
 EXTRA = json.loads((Path(__file__).resolve().parent / "extra_expectations.json").read_text())
 
 
@@ -94,6 +95,11 @@ def run_session(s: dict, run: int, ck: Path, handle_turn, after_turn=None) -> di
         fails = check_turn(t, r.answer, r.tool_sequence, r.sources, r.extra.get("tool_calls"))
         fails += (after_turn(t, r) if after_turn else [])
         sc = checks.score_turn(t, r.extra.get("tool_calls") or [], r.intent)  # lesson 11 diagnostics, not part of ok
+        if DUMP:
+            with DUMP.open("a") as f:
+                f.write(json.dumps({"session": s["id"], "run": run, "turn": t["n"], "ok": not fails, "fails": fails,
+                                    "trace_id": r.trace_id, "answer": r.answer, "sources": r.sources,
+                                    "evidence": r.extra.get("evidence")}, default=str) + "\n")
         out[str(t["n"])] = {"ok": not fails, "fails": fails, "tools": r.tool_sequence, "status": r.status,
                             "intent": r.intent, "scores": {k: v[0] for k, v in sc.items()}, "trace_id": r.trace_id}
         print(f"{s['id']}#{run} t{t['n']} {'FAIL' if fails else 'ok  '} intent={r.intent} status={r.status} "
@@ -108,6 +114,11 @@ def main():
     ap.add_argument("--label", default="latest")
     ap.add_argument("--baseline")
     a = ap.parse_args()
+
+    global DUMP
+    DUMP = config.ROOT / "state" / "answers" / f"{a.label}.jsonl"
+    DUMP.parent.mkdir(parents=True, exist_ok=True)
+    DUMP.unlink(missing_ok=True)
 
     from langfuse import get_client
     from server import db
