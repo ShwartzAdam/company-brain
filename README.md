@@ -32,7 +32,7 @@ The folders are the rules. `tests/test_agent.py::test_graph_side_modules_never_t
 | `brain/webex/` | `webex.py`, `handoff.py`, `gate.py`: the write path | only application code records an action |
 | `server/` | MCP server, `tools.py`, `db.py`, retrieval and ingest | data stays behind the MCP boundary |
 | `evals/`, `tests/`, `scripts/` | our checks, offline tests (they never call Bedrock), CLI and UI | |
-| `docs/` | plan, known traps, eval report, findings | |
+| `docs/` | plan, known traps, findings, test-run results | |
 
 ## Step 1: what exists
 - `brain/llm.py`: the only module that calls Bedrock (`complete`, `embed`). Tests swap in a fake.

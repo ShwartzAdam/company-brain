@@ -736,7 +736,7 @@ def test_the_rule_is_kept_and_shown_to_the_answer_on_later_turns(scripted, tmp_p
 
 
 def test_wi02_check_accepts_the_wordings_seen_live():
-    """W-I-02 failed 0/3 on a wording list while every answer was right (EVAL-REPORT, PR #30/#31); keep the real wordings accepted."""
+    """W-I-02 failed 0/3 on a wording list while every answer was right (PR #30/#31); keep the real wordings accepted."""
     import json
     from pathlib import Path
 
@@ -748,7 +748,7 @@ def test_wi02_check_accepts_the_wordings_seen_live():
     assert all(has(answer, spec) for spec in case["required_facts"])
 
 
-# ---- offline items from docs/GAPS-VS-COURSE.md ----
+# ---- offline items from the 2026-11-28 course-gaps review ----
 def test_claims_get_the_source_of_an_id_the_evidence_holds():
     from brain.answer.claims import ground
     allowed = {"db:access_requests/AR001", "db:employees/E010", "documents/policies/byod_policy.md"}
