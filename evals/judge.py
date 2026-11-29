@@ -39,12 +39,17 @@ OVERSTATES = (
     "a filed-and-effective one.\n"
     "score = supported claims / all claims (1.0 if no claim of action). Put each unsupported claim, briefly quoted, in `flagged`.")
 
-EVIDENCE_CHARS, RESULT_CHARS = 12000, 1200
+# The judge must see what the answer model saw: a search result is ~8 documents, about 11,000 characters. At 1,200 per
+# result and the first 12,000 of the whole session, the judge saw one document and lost the newest evidence, and scored
+# true claims 0.00 (S2 t8-t12). Over the cap, drop the OLDEST results whole, never the newest.
+EVIDENCE_CHARS, RESULT_CHARS = 60000, 12000
 
 
 def render_evidence(evidence: list) -> str:
-    out = "\n".join(f"{e['tool']}({json.dumps(e['args'])}) -> {json.dumps(e['result'])[:RESULT_CHARS]}" for e in evidence)
-    return out[:EVIDENCE_CHARS] or "(no evidence gathered)"
+    lines = [f"{e['tool']}({json.dumps(e['args'])}) -> {json.dumps(e['result'])[:RESULT_CHARS]}" for e in evidence]
+    while len(lines) > 1 and sum(map(len, lines)) + len(lines) > EVIDENCE_CHARS:
+        lines.pop(0)
+    return "\n".join(lines)[-EVIDENCE_CHARS:] or "(no evidence gathered)"
 
 
 def _ask(rubric: str, body: str) -> tuple[float, list, str]:
