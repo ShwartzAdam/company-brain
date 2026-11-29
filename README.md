@@ -144,7 +144,7 @@ agent.resume          its own trace; metadata resume_of = the paused turn's requ
 - `write_keys` gained `request_id` and `trace_id`; older databases get the columns on first open.
 
 ### RAG preprocessing investigation
-See `docs/RAG-FINDINGS.md` (PR #17): what was wrong, what was built (variants a, b, c), measured results, and why it was first kept opt-in. **It is now the default** (2026-11-29): index `company-brain-docs-v2b`, `INGEST_VARIANT=b`, `RETRIEVAL_VARIANT=c`, `k=8` (`brain/config.py`); the old setup is `OPENSEARCH_INDEX=company-brain-docs INGEST_VARIANT=base RETRIEVAL_VARIANT=base`. The 3-run replays have not been repeated on it; see `docs/TEST-RUN-2026-11-28.md`.
+See `docs/RAG-FINDINGS.md` (PR #17): what was wrong, what was built (variants a, b, c), measured results, and why it was first kept opt-in. **It is now the default** (2026-11-29): index `company-brain-docs-v2b`, `INGEST_VARIANT=b`, `RETRIEVAL_VARIANT=c`, `k=8` (`brain/config.py`); the old setup is `OPENSEARCH_INDEX=company-brain-docs INGEST_VARIANT=base RETRIEVAL_VARIANT=base`. The 3-run session replay on it (`evals/results/v2b-sessions.json`) is equal or better than the old baseline on most sessions (S6 8/12 -> 12/12, S3 25/27 -> 27/27) with one regression, S8 t1 3/3 -> 0/3, and the comparison is confounded by the same-day code fixes; details, open findings and what is still unmeasured are in `docs/TEST-RUN-2026-11-28.md`.
 
 ### What the rehearsal found (known limits, not fixed in Step 5)
 Read by hand against `docs/KNOWN-TRAPS.md`; stage attribution comes from the traces (classify output, gather tool sequence). These are Maya answer-quality limits from Step 3, now visible and measurable. They are the next work item, not part of Step 5.
