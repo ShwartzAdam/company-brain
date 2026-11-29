@@ -3,7 +3,7 @@ Adapted from lesson-10 02-dynamic-tool-loadout/graph.py. The graph reaches tools
 Toolbox (MCP); it never touches the database. Every model call goes through brain/llm.py (complete or structured)."""
 import operator
 import re
-from typing import Annotated, TypedDict
+from typing import Annotated, TypedDict, get_args
 
 from langfuse import get_client, observe
 from langgraph.types import interrupt
@@ -18,7 +18,7 @@ from brain.graph.evidence import (ambiguous_first_name, evidence_text, live_evid
                             row_facts, sources_of)
 from brain.webex.handoff import WebexHandoff, make_key
 from brain.graph.prompts import ANSWER_SYSTEM, GATHER_SYSTEM
-from brain.graph.plan import CLASSIFY_SYSTEM, PLAN_SCHEMA, TurnPlan, classify_prompt, parse_plan, render, window
+from brain.graph.plan import CLASSIFY_SYSTEM, PLAN_SCHEMA, Intent, TurnPlan, classify_prompt, parse_plan, render, window
 from brain.answer.rules import Rule, extract_rules
 from brain.graph.scope import LOADOUTS, WRITE_TOOLS, select_tools, widen_reads
 from brain.answer.status import answer_agrees, claims_done, final_status
@@ -59,9 +59,20 @@ class State(TypedDict, total=False):
     fallbacks: list       # silent degradations that fired this turn (classify default plan, gather gave up)
 
 
+_ROW_FACT = re.compile(r"^(?:" + "|".join(get_args(Intent)) + r"): ")  # lines code wrote from tool rows and document passages
+
+
 def _union(old, new, cap: int | None = MAX_FACTS):
+    """Over the cap, the OLDEST tool-row lines go first: the user's own facts (start date, location, amounts) are few and were
+    being pushed out of a long session by row lines (S2 t12 lost 'Israel' and the start date). Constraints use cap=None."""
     out = list(dict.fromkeys([*(old or []), *(new or [])]))
-    return out[-cap:] if cap else out  # facts keep the newest `cap`; constraints use cap=None: a user's rule is never dropped
+    if not cap or len(out) <= cap:
+        return out
+    drop = len(out) - cap
+    gone = [i for i, f in enumerate(out) if _ROW_FACT.match(f)][:drop]
+    gone += [i for i in range(len(out)) if i not in gone][:drop - len(gone)]  # too few row lines: the oldest of the rest
+    gone = set(gone)
+    return [f for i, f in enumerate(out) if i not in gone]
 
 
 def _window(state):
