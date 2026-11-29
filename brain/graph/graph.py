@@ -29,6 +29,7 @@ MAX_FACTS = 60
 FREEZE_NOTE = "note: the Q3 SaaS freeze memo was looked up for this conversation"
 _GENERIC_SUBJECT = re.compile(r"\b(user|caller|requester|requestor|myself|me|i|employee|hire|joiner|person|someone|unspecified|unknown|unnamed|n/a|none|tbd)\b|not provided|\[", re.I)
 _FREEZE = re.compile(r"\bfreeze\b", re.I)
+_NOW = re.compile(r"\b(right now|currently|at the moment|actually|as of now)\b", re.I)
 
 
 class State(TypedDict, total=False):
@@ -110,6 +111,10 @@ async def classify(state: State, config) -> dict:
             and not state.get("messages") and not state.get("facts")):
         plan.requires_tools = True  # the prompt says a first question needs a lookup; code enforces it: nothing to answer from
         fallbacks.append("requires_tools_forced_first_turn")
+    if (not plan.requires_tools and not plan.refuse and plan.intent in ("onboarding_status", "ticket_status", "subscription_review")
+            and _NOW.search(gate.top_level(state["message"]))):
+        plan.requires_tools = True  # "what is on her checklist right now": rows in the facts are an old snapshot (the planner prompt says so too)
+        fallbacks.append("requires_tools_forced_live_question")
     grounded = list(state.get("facts") or [])
     if (_FREEZE.search(" ".join([state["message"], *(state.get("constraints") or []), *plan.relevant_constraints]))
             and not plan.refuse and plan.intent != "ambiguous" and not ack and "search_documents" in LOADOUTS.get(plan.intent, ("", ()))[1]
@@ -254,25 +259,27 @@ async def gather(state: State, config) -> dict:
             fallbacks.append("tool_failed:search_documents")
             log.append({"tool": "search_documents", "args": args, "failed": True})
             ev.append({"tool": "search_documents", "args": args, "result": f"ERROR: search failed ({str(e)[:200]}). Say the document could not be searched."})
-    if (plan.requires_tools and plan.intent == "onboarding_status" and "list_onboarding_tasks" in visible and not error
-            and not any(t["tool"] == "list_onboarding_tasks" and not t.get("rejected") and not t.get("failed") for t in log)):
-        # an onboarding question is answered from the task table, not from a pasted email or an earlier turn (S9 t3 answered
-        # "IT handles the rest" while OT005, the Webex licence, was blocked and never fetched in 2 of 3 runs)
+    record_tool = {"onboarding_status": "list_onboarding_tasks", "ticket_status": "list_employee_tickets"}.get(plan.intent)
+    if (plan.requires_tools and record_tool and record_tool in visible and not error
+            and not any(t["tool"] == record_tool and not t.get("rejected") and not t.get("failed") for t in log)):
+        # a question about one person's tasks or tickets is answered from that table, not from a pasted email or an earlier turn
+        # (S9 t3 answered "IT handles the rest" while OT005, the Webex licence, was blocked and never fetched in 2 of 3 runs;
+        # S2 t4 never fetched the ticket)
         ids = {r["employee_id"] for e in ev if e["tool"] == "get_employee" and isinstance(e["result"], list)
                for r in e["result"] if isinstance(r, dict) and r.get("employee_id")}
         if not ids and re.search(r"\b(my|me|i|i'm)\b", state["message"], re.I):
             ids = {box.caller_id}  # 'my licences': the caller, supplied by the application
         if len(ids) == 1:
             args = {"employee_id": ids.pop()}
-            fallbacks.append("forced_onboarding_tasks")
+            fallbacks.append(f"forced_{record_tool}")
             try:
-                res = await box.call("list_onboarding_tasks", args)
-                log.append({"tool": "list_onboarding_tasks", "args": args})
-                ev.append({"tool": "list_onboarding_tasks", "args": args, "result": res})
+                res = await box.call(record_tool, args)
+                log.append({"tool": record_tool, "args": args})
+                ev.append({"tool": record_tool, "args": args, "result": res})
                 srcs += sources_of(res)
             except Exception:  # noqa: BLE001
-                fallbacks.append("tool_failed:list_onboarding_tasks")
-                log.append({"tool": "list_onboarding_tasks", "args": args, "failed": True})
+                fallbacks.append(f"tool_failed:{record_tool}")
+                log.append({"tool": record_tool, "args": args, "failed": True})
     if ("freeze_memo_lookup_forced" in fallbacks and "search_documents" in visible and not error
             and not any("saas_renewal_freeze" in x for x in srcs)):  # the forced search may have used the planner's phrase and missed the memo
         args = {"query": "Q3 SaaS renewal freeze approval threshold", "corpus": "internal_memos"}

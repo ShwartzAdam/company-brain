@@ -31,8 +31,24 @@ def shrink(result, limit: int = EVIDENCE_CHARS):
     return out, cut
 
 
+def _drop_repeated_rows(ev: list) -> list:
+    """The same document chunk returned by two searches in one turn is shown once. Each result's share of the budget was split
+    over every row, so repeats shrank every row to a short prefix and cut the facts (S9 t1: 'April 1' was cut off)."""
+    seen, out = set(), []
+    for e in ev:
+        res = e["result"]
+        if isinstance(res, list) and res and all(isinstance(r, dict) and isinstance(r.get("text"), str) for r in res):
+            keep = [r for r in res if (r.get("source"), r["text"]) not in seen]
+            seen.update((r.get("source"), r["text"]) for r in res)
+            if len(keep) < len(res):
+                e = {**e, "result": keep or "(the same passages as the search above)"}
+        out.append(e)
+    return out
+
+
 def render_evidence(ev: list) -> tuple[str, int]:
     """-> (prompt text, characters cut). One budget for the whole block, shared between the results."""
+    ev = _drop_repeated_rows(ev)
     each = max(MIN_ITEM_CHARS, EVIDENCE_CHARS // max(1, len(ev)))
     lines, cut = [], 0
     for i, e in enumerate(ev, 1):
