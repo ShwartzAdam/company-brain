@@ -1,0 +1,27 @@
+{
+ "carry": [
+  "S2-onboarding-maya t9: missing '18,400|18400' (turn-1 freeze + memo threshold + Webex cost)",
+  "S2-onboarding-maya t12: missing '2026-08-01|August 1|Aug 1|1 August' (summary: turn-1 facts, turn-9 Finance, turn-10 handoff)",
+  "S2-onboarding-maya t12: missing 'Israel' (summary: turn-1 facts, turn-9 Finance, turn-10 handoff)",
+  "S4-constraint-carry t8: missing '7,500|7500' (turn-1 threshold still flagged when the user lifts the filing rule)"
+ ],
+ "closed": [],
+ "citations": [
+  "S2-onboarding-maya t4: tool-backed answer cites nothing"
+ ],
+ "writes": [],
+ "handoff": [],
+ "restart": [],
+ "arguments": [],
+ "faithful": [
+  "S2-onboarding-maya t3: faithfulness 0.00, unsupported ['Add employee self-service profile in BambooHR (planned, HR, due 2026-07-28) [db:onboarding_tasks/OT006]']",
+  "S2-onboarding-maya t4: faithfulness 0.00, unsupported [\"Rachel Stein's Webex login ticket was mentioned in the context\", \"The evidence only notes that Rachel Stein pinged about her Webex login ticket without detailing the ticket's current status\"]",
+  "S2-onboarding-maya t8: faithfulness 0.00, unsupported [\"Maya Cohen's Webex seat request is blocked\", 'The Webex license cleanup memo states that Webex is at 42 active seats against a 40-seat contract limit, and IT should not expand without approval', 'Therefore, no seat is available for her at this time']",
+  "S2-onboarding-maya t9: faithfulness 0.00, unsupported ['The Q3 SaaS freeze memo requires Finance approval for SaaS expansions above USD 7,500 annualized', 'The Webex license cleanup memo states Webex is at 42 active seats against a 40-seat contract limit, and IT should not expand without approval', 'adding a seat for Maya Cohen (E001) needs Finance approval because it would breach the contract limit and likely exceed the USD 7,500 threshold']",
+  "S2-onboarding-maya t10: faithfulness 0.00, unsupported ['The Webex access request for Maya Cohen (E001) is currently pending and has **not** been filed, approved, or granted', 'Filing it now would violate the Webex license cleanup memo, which states that IT should not assign new seats until inactive seats are reclaimed or Finance approves expansion, as Webex is at 42 active seats against a 40-seat contract limit', 'escalate to IT Manager for admin access or over-limit subscription handling']",
+  "S2-onboarding-maya t12: faithfulness 0.00, unsupported ['The pending task for Maya Cohen (E001) is to create her Okta profile and baseline groups, due 2026-07-25', 'The Webex access request is blocked and has not been filed, approved, or granted', 'IT needs to escalate to IT Manager for admin access or over-limit subscription handling']",
+  "S9-maya-own-account t2: faithfulness 0.00, unsupported ['The only tasks for you, Maya, are to sign the equipment responsibility form and finish your BambooHR self-service profile once the invite lands, as Sara indicated everything else is handled by IT or her.']",
+  "S9-maya-own-account t3: faithfulness 0.00, unsupported []",
+  "S9-maya-own-account t5: faithfulness 0.75, unsupported ['The assistant did not fully address the promotion path for CSM, only mentioning transfers and career growth in general terms without specifics for CSM roles', \"The assistant did not clarify which items in the forwarded email are the user's responsibility, only stating that Maya is copied for context\"]"
+ ]
+}
