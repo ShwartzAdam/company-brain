@@ -196,8 +196,14 @@ def search(query: str, caller_id: str, k: int = 5, corpus: str | None = None, os
     return _result(hits, query, caller_id, mode, k, corpus)
 
 
+SUMMARY_LINE = re.compile(r"^Summary: .*\n", re.M)
+
+
 def _result(hits, query, caller_id, mode, k, corpus) -> list[dict]:
-    res = [{**h["_source"], "score": round(h.get("_score") or 0, 4)} for h in hits]
+    # The ingest-time `Summary:` line helps ranking (it is in the indexed text) but not answering: shown to the
+    # answer model, it was copied ("the steps are in the KB article, it covers ...") instead of the steps in the body.
+    res = [{**h["_source"], "text": SUMMARY_LINE.sub("", h["_source"]["text"], count=1), "score": round(h.get("_score") or 0, 4)}
+           for h in hits]
     # Metadata shows what was filtered and which documents reached the model: paths, never text.
     get_client().update_current_span(
         input={"query": query, "caller_id": caller_id, "mode": mode, "k": k, "corpus": corpus},
