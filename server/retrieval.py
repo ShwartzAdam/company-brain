@@ -175,6 +175,7 @@ def search(query: str, caller_id: str, k: int = 5, corpus: str | None = None, os
             hits = hits + extra
         if corpus:  # the requested corpus first, the rest after
             hits = sorted(hits, key=lambda h: h["_source"].get("corpus") != corpus)
+        hits = _with_more_of_top(hits, query, caller_id, q)
         return _result(hits, query, caller_id, mode, k, corpus)
     if mode == "rerank" and corpus:
         # `corpus` is a preference, not a wall (the model guesses it, and a wrong guess such as 'contracts' for an offer letter
@@ -194,6 +195,23 @@ def search(query: str, caller_id: str, k: int = 5, corpus: str | None = None, os
         if mode == "rerank" and corpus is None and RESERVE_POLICY:
             hits = _reserve_policy(query, caller_id, hits, q)
     return _result(hits, query, caller_id, mode, k, corpus)
+
+
+def _with_more_of_top(hits: list, query: str, caller_id: str, q, n: int = 3) -> list:
+    """Variant c returns one chunk per document. For a long document the best chunk can be the wrong section: S9 t1 got
+    the career-paths chunk of making-a-career.md, while the promotion calendar and eligibility sit in 'Promotion Process',
+    which BM25 ranks 4th among that document's chunks (checked on the index). So the top document also contributes its
+    next `n` chunks (BM25 on the query, same audience filter, no model call). Short documents are one chunk: nothing added."""
+    if not hits:
+        return hits
+    top = hits[0]["_source"]
+    found = q(build_keyword_body(query, caller_id, n + 2, None, [{"term": {"source": top["source"]}}]))
+    more, seen = [], {top.get("text")}
+    for h in found:
+        if h["_source"].get("text") not in seen and len(more) < n:
+            seen.add(h["_source"].get("text"))
+            more.append(h)
+    return [hits[0], *more, *hits[1:]]
 
 
 def _result(hits, query, caller_id, mode, k, corpus) -> list[dict]:
