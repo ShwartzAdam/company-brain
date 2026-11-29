@@ -20,7 +20,7 @@ Question: could the retrieval failures come from how the markdown files are prep
 10. **Evidence size is a trade-off.** 12000-character evidence fixed (8) but made M-S-02 t1 fail ("model did not return a valid action", 3/3) and t3 pending in the rehearsal.
 
 ## What was built (all behind env switches, defaults unchanged)
-- `INGEST_VARIANT=a|b`: whole-document entries for docs <= 300 words, noise lines dropped, `doc_type`/`system` fields and `[doc_type | system] Title` prefix; `b` adds one Nova summary line per document (`scripts/gen_summaries.py`). The summary line is used for ranking only: `retrieval._result` strips it from the text the model sees (S8 t1: the model copied it instead of listing the steps in the body; not yet re-run live).
+- `INGEST_VARIANT=a|b`: whole-document entries for docs <= 300 words, noise lines dropped, `doc_type`/`system` fields and `[doc_type | system] Title` prefix; `b` adds one Nova summary line per document (`scripts/gen_summaries.py`).
 - `RETRIEVAL_VARIANT=c`: document-level results, whole-document rerank, best contract/KB/memo per named system as candidates, fixed slots (best contract per named system, 2 policies chosen by the model among policies only, 1 memo), `corpus` as a preference (audience filter stays in every query).
 - Evals: `evals/extra_cases.json` (25 questions), `evals/label_overrides.json` (our corrected copy; golden file untouched), `evals/heldout_cases.json` (16 fresh questions), `retrieval_check.py --extra --heldout --k`, prints original and corrected scores.
 - `scripts/ingest.py` refuses to overwrite the baseline index for a non-base variant.

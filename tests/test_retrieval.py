@@ -130,12 +130,3 @@ def test_widening_a_corpus_never_widens_the_audience(fake_llm):
         cap = _Corpora()
         retrieval.search("guide", who, k=5, corpus="manager_playbook", os_client=cap)
         assert cap.bodies and all(("'audience': 'all'" in str(b)) != is_mgr for b in cap.bodies), who
-
-
-def test_result_text_drops_the_ranking_only_summary_line():
-    from server.retrieval import _result
-    src = {"text": "[kb] VPN\nSummary: covers checks and escalation.\nKB article ID: IT-KB-108\n\nverify MFA and device trust",
-           "source": "documents/it_kb/vpn_access.md", "section": "VPN", "audience": "all"}
-    out = _result([{"_source": src, "_score": 1.0}], "vpn", "E004", "rerank", 5, None)
-    assert "Summary:" not in out[0]["text"] and "verify MFA and device trust" in out[0]["text"]
-    assert "Summary:" in src["text"]  # the indexed text is untouched
