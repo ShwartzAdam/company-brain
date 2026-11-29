@@ -92,13 +92,16 @@ async def classify(state: State, config) -> dict:
         plan = TurnPlan()
         fallbacks.append("classify_default_plan")
         get_client().update_current_span(level="WARNING", status_message=f"classify fell back to the default plan: {e}"[:300])
-    if (not plan.requires_tools and not plan.refuse and plan.intent != "ambiguous"
+    # A message that only states rules and asks for a nod ("any expansion above 7,500 needs Finance... Got it?") has nothing to
+    # look up. The rule is kept as a constraint, so the first turn that needs the memo reads it (the freeze check below sees it).
+    ack = plan.intent == "other" and not plan.requires_tools and bool(plan.relevant_constraints)
+    if (not plan.requires_tools and not plan.refuse and plan.intent != "ambiguous" and not ack
             and not state.get("messages") and not state.get("facts")):
         plan.requires_tools = True  # the prompt says a first question needs a lookup; code enforces it: nothing to answer from
         fallbacks.append("requires_tools_forced_first_turn")
     grounded = list(state.get("facts") or [])
     if (_FREEZE.search(" ".join([state["message"], *(state.get("constraints") or []), *plan.relevant_constraints]))
-            and not plan.refuse and plan.intent != "ambiguous" and "search_documents" in LOADOUTS.get(plan.intent, ("", ()))[1]
+            and not plan.refuse and plan.intent != "ambiguous" and not ack and "search_documents" in LOADOUTS.get(plan.intent, ("", ()))[1]
             and not state.get("rules") and not any("saas_renewal_freeze" in f or f == FREEZE_NOTE for f in grounded)):
         # a freeze the user mentions is a label until the memo is read; code makes the model read it once per conversation
         plan.requires_tools = True

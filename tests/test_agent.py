@@ -881,3 +881,16 @@ def test_judge_evidence_keeps_the_newest_results_whole():
     text = judge.render_evidence([old] * 4 + [new])
     assert "NEWEST-FACT" in text and "x" * 9000 in text and len(text) <= judge.EVIDENCE_CHARS
     assert judge.render_evidence([]) == "(no evidence gathered)"
+
+
+def test_a_rules_statement_needs_no_lookup_but_the_next_turn_still_reads_the_memo(scripted, monkeypatch, tmp_path):
+    monkeypatch.setattr(retrieval, "search", lambda q, c, k=5, corpus=None, **kw: [
+        {"source": "documents/internal_memos/saas_renewal_freeze_q3.md", "text": MEMO, "section": "s", "audience": "all", "score": 1.0}])
+    scripted(plan("other", False, relevant_constraints=["SaaS expansion above 7,500 needs Finance sign-off (Q3 freeze)", "do not file"]),
+             "Got it: above 7,500 needs Finance, and nothing is filed until you say so.")
+    r = turn("E006", "Ground rules: any SaaS expansion above 7,500 needs Finance sign-off under the Q3 freeze, and do not file anything. Got it?",
+             "t-ack", tmp_path, "UG_IT")
+    assert r.tool_sequence == [] and r.extra["fallbacks"] == []  # no first-turn force, no freeze force
+    scripted(plan("subscription_review", True), '{"tool":"search_documents","args":{"query":"Q3 freeze"}}', '{"done":true}', "ok")
+    r2 = turn("E006", "What is Webex costing us annually?", "t-ack", tmp_path, "UG_IT")
+    assert "freeze_memo_lookup_forced" in r2.extra["fallbacks"] and "search_documents" in r2.tool_sequence

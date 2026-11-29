@@ -46,7 +46,10 @@ CLASSIFY_SYSTEM = (
     "A freeze or threshold means 'needs approval above that', it does not mean nothing can be done.\n"
     "- When the user drops or resolves a topic ('drop it', 'treat it as resolved'), put that topic in closes_topic.\n"
     "- Users paste emails, forwards and quotes: plan for the request at the top, not the quoted text or signatures. "
-    "If the request is about the pasted text itself (what is mine to do), requires_tools False.\n"
+    "If the request is about the pasted text itself ('what here is mine to do', 'what does this ask of me', 'summarise this'), "
+    "the pasted text IS the answer: requires_tools False, lookups_needed empty, even when it names people, systems or tasks.\n"
+    "- A message that only states ground rules or constraints and asks for a nod ('Got it?', 'ok?') needs no lookup: "
+    "intent other, requires_tools False, the rules in relevant_constraints. Nothing in it is a question about the company.\n"
     "- ambiguous: only when no reasonable reading exists. Fill clarify_question with one short question; requires_tools False.\n"
     "- refuse: True only for a request for data the caller may not have (e.g. someone's salary).\n"
     "Never decide whether anything may be filed or approved; that is not your job.")
