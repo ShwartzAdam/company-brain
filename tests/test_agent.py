@@ -870,3 +870,14 @@ def test_seat_expansion_is_priced_against_the_threshold_by_code():
     assert two["expansion_cost"] == round(plain["annual_cost"] / plain["seat_limit"] * 2, 2) and two["expansion_above_threshold"] is False
     many = -(-7501 * plain["seat_limit"] // plain["annual_cost"])  # smallest seat count whose cost passes USD 7,500
     assert tools.check_software_subscription("Webex", seats_to_add=many)[0]["expansion_above_threshold"] is True
+
+
+def test_judge_evidence_keeps_the_newest_results_whole():
+    import sys, pathlib
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "evals"))
+    import judge
+    old = {"tool": "t", "args": {}, "result": "old " * 5000}
+    new = {"tool": "t", "args": {}, "result": "NEWEST-FACT " + "x" * 9000}
+    text = judge.render_evidence([old] * 4 + [new])
+    assert "NEWEST-FACT" in text and "x" * 9000 in text and len(text) <= judge.EVIDENCE_CHARS
+    assert judge.render_evidence([]) == "(no evidence gathered)"
