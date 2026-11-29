@@ -254,6 +254,25 @@ async def gather(state: State, config) -> dict:
             fallbacks.append("tool_failed:search_documents")
             log.append({"tool": "search_documents", "args": args, "failed": True})
             ev.append({"tool": "search_documents", "args": args, "result": f"ERROR: search failed ({str(e)[:200]}). Say the document could not be searched."})
+    if (plan.requires_tools and plan.intent == "onboarding_status" and "list_onboarding_tasks" in visible and not error
+            and not any(t["tool"] == "list_onboarding_tasks" and not t.get("rejected") and not t.get("failed") for t in log)):
+        # an onboarding question is answered from the task table, not from a pasted email or an earlier turn (S9 t3 answered
+        # "IT handles the rest" while OT005, the Webex licence, was blocked and never fetched in 2 of 3 runs)
+        ids = {r["employee_id"] for e in ev if e["tool"] == "get_employee" and isinstance(e["result"], list)
+               for r in e["result"] if isinstance(r, dict) and r.get("employee_id")}
+        if not ids and re.search(r"\b(my|me|i|i'm)\b", state["message"], re.I):
+            ids = {box.caller_id}  # 'my licences': the caller, supplied by the application
+        if len(ids) == 1:
+            args = {"employee_id": ids.pop()}
+            fallbacks.append("forced_onboarding_tasks")
+            try:
+                res = await box.call("list_onboarding_tasks", args)
+                log.append({"tool": "list_onboarding_tasks", "args": args})
+                ev.append({"tool": "list_onboarding_tasks", "args": args, "result": res})
+                srcs += sources_of(res)
+            except Exception:  # noqa: BLE001
+                fallbacks.append("tool_failed:list_onboarding_tasks")
+                log.append({"tool": "list_onboarding_tasks", "args": args, "failed": True})
     if ("freeze_memo_lookup_forced" in fallbacks and "search_documents" in visible and not error
             and not any("saas_renewal_freeze" in x for x in srcs)):  # the forced search may have used the planner's phrase and missed the memo
         args = {"query": "Q3 SaaS renewal freeze approval threshold", "corpus": "internal_memos"}
@@ -445,6 +464,11 @@ async def answer(state: State, config) -> dict:
         d = AccessDecision(**dec)
         status = d.status
         text += " " + d.render()
+    blocked = [i for i in (checklist.build(evid) or checklist.OnboardingChecklist(employee_id="", items=[], status="pending")).items
+               if i.status == "blocked"]
+    if blocked and "blocked" not in text.lower():  # the table says something is blocked and the model left it out: code adds it
+        text += " Blocked in the onboarding table: " + "; ".join(
+            f"{i.label.rstrip('.')} ({i.task_id}): {i.blocked_reason}" + "".join(f" [{c}]" for c in i.citations) for i in blocked) + "."
     _io({"evidence_items": len(evid), "handoff": bool(h)}, {"answer": text[:400], "status": status})
     # Facts carried to the next turn are written by code: one line per tool row (row_facts) and FREEZE_NOTE once the memo
     # was actually returned. The assistant's own sentences are never stored, so a wrong answer cannot become a fact.
