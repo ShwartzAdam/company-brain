@@ -5,7 +5,7 @@ Question: could the retrieval failures come from how the markdown files are prep
 ## Short answer
 - **Do not reorder or edit the files.** Retrieval is by similarity and BM25; file order has no effect, and the headers are clean (one `#` title, `##` sections, no tables).
 - The problems were in **what we embed and what the search returns**, not in the files.
-- A retrieval-only improvement was real (below) but did **not** become the default: with it, the full rehearsal regressed (M-S-02 t1 failed). It is opt-in until the agent's evidence step is fixed.
+- A retrieval-only improvement was real (below) but did **not** become the default at first: with it, the full rehearsal regressed (M-S-02 t1 failed). **Update 2026-11-29: it is now the default** (`brain/config.py`: index `company-brain-docs-v2b`, variant b, variant c, k=8) by the owner's decision, with the evidence budget already at 12,000 characters. The M-S-02 regression was not re-measured when this was decided; `docs/TEST-RUN-2026-11-28.md` tracks that check.
 
 ## Issues found
 1. **Over-fragmentation of small documents.** Headings split a 107-word KB article into 5 chunks of 12-46 words. Average chunk size: it_kb 22 words, contracts 37, policies 45, memos 31; handbook/playbook 174-196. 284 of 740 chunks were under 80 words.
@@ -38,14 +38,14 @@ Question: could the retrieval failures come from how the markdown files are prep
 
 Corrected labels: 5 expectations 0.91 at k=5. `leak_check`: 0 leaks. Live answers fixed with the larger evidence and corpus-preference: AWS admin (IT Manager + Finance), ZoomInfo (contract cited), Webex SLA (P1 4h / P2 next business day).
 
-## Why it is not the default
+## Why it was not the default (history)
 Full rehearsal (27 traces) with the new variant: all trace checks pass, but **M-S-02 t1 failed and t3 was pending** (both completed before). Smaller evidence avoids the failure but loses the rule. A rank-based cap (top 3 documents 1400 characters, rest 300) did not help and was reverted.
 
 ## Next
-1. Fix the evidence step: pass only the relevant section of each document (not a cut-off prefix), then re-run the rehearsal; only then make `company-brain-docs-v2b` + variant c the default.
+1. Fix the evidence step: pass only the relevant section of each document (not a cut-off prefix), then re-run the rehearsal; only then make `company-brain-docs-v2b` + variant c the default. (Made the default on 2026-11-29 before that fix; the rehearsal re-run is still open.)
 2. Review the held-out labels; add more fresh questions (46 labelled cases: one case moves a mean by about 0.02-0.05).
 3. Decide on the label overrides with the course expectations in mind (the readme invites reading them critically).
 4. Open indexes `company-brain-docs-v2a` and `-v2b` still exist in OpenSearch; delete `-v2a`.
 5. Not touched: Langfuse follow-ups from issue #13.
 
-Opt in: `OPENSEARCH_INDEX=company-brain-docs-v2b INGEST_VARIANT=b RETRIEVAL_VARIANT=c` (also needs evidence 12000 characters and k=8, not applied here).
+Defaults now: `OPENSEARCH_INDEX=company-brain-docs-v2b INGEST_VARIANT=b RETRIEVAL_VARIANT=c`, evidence 12000 characters, k=8. Old setup: `OPENSEARCH_INDEX=company-brain-docs INGEST_VARIANT=base RETRIEVAL_VARIANT=base` (that index is currently empty; `python scripts/ingest.py` refills it with those variables set).

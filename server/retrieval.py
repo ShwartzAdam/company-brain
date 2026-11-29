@@ -2,7 +2,6 @@
 The audience filter lives inside EVERY query, so a restricted chunk never leaves the store
 for a caller who may not see it (reranking only ever sees already-filtered chunks)."""
 import json
-import os
 import re
 
 from langfuse import get_client, observe
@@ -155,7 +154,7 @@ def search(query: str, caller_id: str, k: int = 5, corpus: str | None = None, os
     def q(body, raw=False):
         r = os_client.search(index=config.INDEX_NAME, body=body)
         return r if raw else r["hits"]["hits"]
-    if mode == "rerank" and os.getenv("RETRIEVAL_VARIANT", "base") == "c":
+    if mode == "rerank" and config.retrieval_variant() == "c":
         # `corpus` is a preference, not a wall (see the branch below); here it only puts its documents first in the pool.
         docs, must = _doc_candidates(query, caller_id, None, q)
         if corpus:
