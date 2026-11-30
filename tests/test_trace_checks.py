@@ -1,5 +1,3 @@
-"""trace_checks must pass a followable trace and name what is missing from one that is not. Observations here are
-shaped like Langfuse v2 rows; the real shape was checked against live traces."""
 import copy
 import sys
 from pathlib import Path

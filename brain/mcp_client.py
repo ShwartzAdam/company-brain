@@ -1,5 +1,3 @@
-"""The graph's only way to reach tools: an MCP session. Never imports server/ (db, tools, retrieval).
-caller_id is injected here from the application's argument, whatever the model wrote."""
 import asyncio
 import contextlib
 import json
@@ -22,7 +20,6 @@ class Toolbox:
         return self
 
     def describe(self, names: list[str]) -> str:
-        """Prompt text for the visible tools only; caller_id is hidden from the model."""
         out = []
         for n in names:
             t = self.specs.get(n)
@@ -35,7 +32,6 @@ class Toolbox:
         return "\n".join(out)
 
     def missing_args(self, name: str, args: dict) -> list[str]:
-        """Required arguments the application does not inject itself and the model left out."""
         sch = self.specs[name].inputSchema
         auto = {"caller_id", "as_of", "conversation_id"}
         return [k for k in sch.get("required") or [] if k not in auto and (args or {}).get(k) in (None, "")]

@@ -1,6 +1,3 @@
-"""OnboardingChecklist (spec 6.5): items with status and at least one citation, a reason for anything blocked,
-and an overall status. Built by code from tool rows, never by the model, so an item is never 'completed'
-unless the onboarding table says so and a blocker always names its evidence."""
 from typing import Literal
 
 from pydantic import BaseModel, Field

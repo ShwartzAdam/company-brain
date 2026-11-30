@@ -1,5 +1,3 @@
-"""Live: run each judge on the hand-written cases and report whether it separates good from bad answers.
-A judge that does not is not used as a gate. Costs about one model call per case.   python evals/calibrate_judges.py"""
 import json
 import sys
 from pathlib import Path

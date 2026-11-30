@@ -16,6 +16,11 @@ not from open-ended prompting. Plan and findings: `docs/PLAN-VALIDATION.md`, `do
 - Never use the real clock. Pass `as_of` (evaluation pins 2026-07-01).
 - Terminal status is exactly one of completed, blocked, pending, needs_human, failed, and the answer must agree.
 
+## No comments about code
+- Never write comments or docstrings that explain what code does or why. Not in code, not in commit-time notes, not in docs that describe how code works. The code is the only source of truth.
+- Allowed: open tasks and issues (TODO with an issue link), linter markers (`# noqa: CODE`, no prose), the shebang, and the docstrings on MCP tool functions in `server/tools.py` (the model reads them as tool descriptions).
+- If you find an existing explanatory comment, delete it; do not trust it over the code.
+
 ## Never commit
 `.env`, keys, tokens, `data/` (restricted documents), `*.db`.
 

@@ -1,4 +1,3 @@
-"""A write's database row must lead back to the request and trace that caused it, through the MCP boundary."""
 import asyncio
 
 from mcp.shared.memory import create_connected_server_and_client_session as connect

@@ -1,12 +1,3 @@
-"""Replay golden sessions turn by turn on one thread and check the BINDING fields only
-(required_facts, forbidden_facts, should_use_tools, forbidden_tools, forbidden_sources, expected_sources).
-Live Bedrock + MCP server. Writes evals/results/<label>.json (no answers, no secrets) and can compare it
-with an earlier file. Answers and evidence go to gitignored state/answers/<label>.jsonl. A turn that passed before and fails now is a regression (exit 1).
-
-  python evals/session_replay.py                         # all sessions, 1 run
-  python evals/session_replay.py S1-quick-policy S3-intent-shift --runs 3 --label step2
-  python evals/session_replay.py --label step3 --baseline evals/results/history/step2.json
-"""
 import argparse
 import json
 import re
@@ -35,14 +26,10 @@ def has(text: str, spec: str) -> bool:
 
 
 def src_match(path: str, spec: str) -> bool:
-    """Golden specs are 'manager_playbook/x.md' or 'x.md'; retrieved paths are 'documents/manager_playbook/x.md'."""
     return path == spec or path.endswith("/" + spec)
 
 
 def check_args(t: dict, calls: list) -> list:
-    """Argument correctness for tools we share with the reference (same names and arg names).
-    `equals` (an id): EVERY call to that tool must use it, so a lookup for the wrong Maya is a failure.
-    `contains` (a name): at least one call must. A tool that was not called is a selection question, not this one."""
     fails = []
     for c in t.get("arg_checks") or []:
         mine = [x["args"] for x in calls if x["tool"] == c["tool"] and c["arg"] in (x.get("args") or {})]
@@ -57,7 +44,6 @@ def check_args(t: dict, calls: list) -> list:
 
 
 def check_turn(t: dict, answer: str, tools: list, sources: list, calls: list | None = None) -> list:
-    """Binding fields only. Returns a list of failure strings (empty = pass)."""
     fails = check_args(t, calls or [])
     fails += [f"wrong-answer pattern {rx!r}" for rx in t.get("forbidden_regex") or [] if re.search(rx, answer, re.I)]
     if t.get("should_use_tools") is not None and bool(tools) != t["should_use_tools"]:
@@ -73,7 +59,6 @@ def check_turn(t: dict, answer: str, tools: list, sources: list, calls: list | N
 
 
 def compare(base: dict, new: dict) -> list:
-    """Regressions: a turn whose pass rate dropped versus the baseline. Turns missing from either side are ignored."""
     out = []
     for sid, turns in new.items():
         for n, cur in turns.items():
@@ -84,7 +69,6 @@ def compare(base: dict, new: dict) -> list:
 
 
 def run_session(s: dict, run: int, ck: Path, handle_turn, after_turn=None) -> dict:
-    """after_turn(turn, result) -> list of extra failure strings (per-turn checks that need state outside the answer)."""
     caller = s.get("caller_id") or CALLERS[s["id"]][0]
     group = s.get("caller_group") or CALLERS[s["id"]][1]
     out = {}

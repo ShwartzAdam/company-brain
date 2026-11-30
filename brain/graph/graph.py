@@ -1,6 +1,3 @@
-"""classify -> scope -> gather -> answer, on LangGraph with a SQLite checkpointer.
-Adapted from lesson-10 02-dynamic-tool-loadout/graph.py. The graph reaches tools only through the
-Toolbox (MCP); it never touches the database. Every model call goes through brain/llm.py (complete or structured)."""
 import operator
 import re
 from typing import Annotated, TypedDict, get_args
@@ -63,8 +60,6 @@ _ROW_FACT = re.compile(r"^(?:" + "|".join(get_args(Intent)) + r"): ")
 
 
 def _union(old, new, cap: int | None = MAX_FACTS):
-    """Over the cap, the OLDEST tool-row lines go first: the user's own facts (start date, location, amounts) are few and were
-    being pushed out of a long session by row lines (S2 t12 lost 'Israel' and the start date). Constraints use cap=None."""
     out = list(dict.fromkeys([*(old or []), *(new or [])]))
     if not cap or len(out) <= cap:
         return out
@@ -84,7 +79,6 @@ def _meta(**kw):
 
 
 def _io(inp, out, **kw):
-    """Compact input/output for a node span: what went in and what came out, not the whole state."""
     get_client().update_current_span(input=inp, output=out, metadata=kw or None)
 
 
@@ -153,9 +147,6 @@ _PRONOUN = re.compile(r"\b(her|his|she|he|their|they|them)\b", re.I)
 
 
 def _search_query(state) -> str:
-    """The planned query when classify wrote one (a focused phrase for the document search, lesson 7), else the user's own
-    words. A pronoun ('her offer letter') names nobody to a search engine, so the person most recently seen in this
-    conversation (a database row, never the model's prose) is put in front of the user's words."""
     planned = str((state.get("plan") or {}).get("search_query") or "").strip()[:200]
     if planned and not _PRONOUN.search(planned):
         return planned
@@ -169,8 +160,6 @@ def _rule_lines(state) -> list[str]:
 
 
 def memory_lines(state) -> list[str]:
-    """Decisions and unresolved work, written by code from durable state (handoffs made, approvals still waiting), never
-    from the model's prose, and recomputed each turn so a released approval stops being 'unresolved'."""
     out = [f"Decision (recorded by code): a {h['system']} access request for {h['subject_employee_id']} was handed to the Webex "
            f"workflow; it is pending, not filed, approved or granted." for h in (state.get("handoffs") or {}).values()]
     out += [f"Unresolved: approvals {', '.join(p.get('approval_ids') or [])} for {p['employee_id']} ({p['system']}) are still waiting."
@@ -312,14 +301,12 @@ def after_gather(state: State) -> str:
 
 @_node("rearm")
 async def rearm(state: State, config) -> dict:
-    """The plan said a lookup was needed and none ran: widen to every READ tool, once. Never adds a write."""
     wide = widen_reads(state["visible"])
     _io({"visible_tools": state["visible"], "reason": "plan required a lookup and none ran"}, {"visible_tools": wide})
     return {"visible": wide, "rearmed": True}
 
 
 def _employees(state: State) -> dict:
-    """id -> full name for every employee row this conversation has seen (facts and this turn's evidence)."""
     seen = {}
     for f in state.get("facts") or []:
         m = re.search(r"\[db:employees/(E\d+)\].*?full_name=([^,]+)", f)
@@ -334,8 +321,6 @@ def _employees(state: State) -> dict:
 
 @_node("handoff")
 async def handoff(state: State, config) -> dict:
-    """Maya proposes, never files. On an explicit ask to act, code builds ONE typed handoff for the Webex side.
-    The subject is matched by exact full name against employees already seen, so Maya Cohen is never Maya Rosen."""
     plan = TurnPlan(**state["plan"])
     cfg = config["configurable"]
     caller = cfg["toolbox"].caller_id
@@ -470,9 +455,6 @@ async def answer(state: State, config) -> dict:
 
 
 async def pause(state: State, config) -> dict:
-    """The durable pause (lesson 9). Approvals were dispatched this turn: persist and stop here. Whatever value
-    resumes this node is ignored: only the approval rows, re-read through MCP, decide whether anything is released.
-    The interrupt is an exception to the tracer, which would mark this span ERROR; a pause is a normal outcome."""
     if not state.get("pause_now"):
         with get_client().start_as_current_observation(name="pause", as_type="span", input={"pause_now": False}) as sp:
             sp.update(output={"paused": False})

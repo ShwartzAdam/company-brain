@@ -1,5 +1,3 @@
-"""python scripts/gen_summaries.py -- one summary line per small document (variant b), cached in
-state/doc_summaries.json (gitignored). Only the five unrestricted small corpora; never the manager playbook."""
 import json
 import sys
 from pathlib import Path

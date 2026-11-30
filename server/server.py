@@ -1,5 +1,3 @@
-"""NovaOps MCP server (localhost only). Every tool is a thin wrapper over server/tools.py.
-caller_id is an argument supplied by the application, never parsed from message text."""
 import functools
 import inspect
 
@@ -23,8 +21,6 @@ WRITE = [tools.create_access_request, tools.create_ticket, tools.request_approva
 
 
 def traced(fn):
-    """Open `server.<tool>` under the client's `tool.<tool>` span (same trace) and tell release_write which request
-    and trace caused any write. The client sends trace_id, parent_span_id and request_id as call metadata."""
     sig = inspect.signature(fn)
 
     @functools.wraps(fn)

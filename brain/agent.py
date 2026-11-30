@@ -1,5 +1,3 @@
-"""handle_turn: the one entry point (tests, CLI and eval all call it). Caller identity, group, thread and
-clock are arguments, never read from message text or the real clock."""
 import asyncio
 import json
 from dataclasses import dataclass, field
@@ -33,8 +31,6 @@ CHECKPOINT_DB = config.ROOT / "state" / "agent.db"
 
 
 def digest(out: dict, limit: int = 1500) -> dict:
-    """What the agent DID, copied onto the root so one object tells the story (and a Langfuse-side judge can read it).
-    Truncated, so strictly worse evidence than the trace's own tool spans."""
     return {"intent": out["plan"]["intent"], "requires_tools": out["plan"].get("requires_tools"),
             "tools_available": out["visible"],
             "state": {"facts": (out.get("facts") or [])[-12:], "constraints": out.get("constraints") or []},
@@ -105,9 +101,6 @@ def handle_turn(*a, **kw) -> TurnResult:
 
 async def aresume_pending(caller_id: str, caller_group: str, thread_id: str, as_of: str,
                           toolbox=None, checkpoint_path=None, environment: str | None = None) -> TurnResult:
-    """Resume a paused approval, possibly in a new process. The recorded approval rows decide: while any is not
-    'approved' nothing is released and the checkpoint stays paused. Nothing in a resume message is ever read.
-    Traced as its own root, `agent.resume`, carrying the ORIGINAL request id so the pause and the resume read as one story."""
     from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
     from langgraph.types import Command
     path = checkpoint_path or CHECKPOINT_DB

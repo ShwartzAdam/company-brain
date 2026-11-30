@@ -1,5 +1,3 @@
-"""Tool logic behind the MCP server. The graph never imports this; it calls MCP tools.
-All writes go through release_write(), the only place a write is committed."""
 import contextvars
 import difflib
 
@@ -13,7 +11,6 @@ REQUEST: contextvars.ContextVar = contextvars.ContextVar("request", default=("",
 
 
 def _cite(rows: list[dict], table: str, key: str) -> list[dict]:
-    """Every database row carries the source an answer can cite, like a document path: db:<table>/<id>."""
     for r in rows:
         r["source"] = f"db:{table}/{r[key]}"
     return rows

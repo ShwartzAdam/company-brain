@@ -117,7 +117,6 @@ def test_survives_restart():
 
 
 def test_single_write_release():
-    """Only release_write commits; no other function in server/ does."""
     for p in [ROOT / "server/tools.py", ROOT / "server/server.py"]:
         for fn in [n for n in ast.walk(ast.parse(p.read_text())) if isinstance(n, ast.FunctionDef)]:
             src = ast.get_source_segment(p.read_text(), fn)

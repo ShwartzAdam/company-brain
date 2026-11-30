@@ -1,7 +1,3 @@
-"""Step 0 check: prove each external service works before building on it.
-
-Run: python scripts/check_services.py   (reads .env; prints PASS/FAIL per service, never secrets)
-"""
 import json
 import os
 import sys

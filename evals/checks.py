@@ -1,6 +1,3 @@
-"""Deterministic scores, ported from ai-course lesson 11 `03-score-the-run/checks.py` (itself lesson 10's).
-Plain Python, no model. Every check returns (score, reason) or None; None means "not applicable" and publishes
-NO score, never a zero. `turn_pass` is the all-or-nothing gate, `turn_score` the trend."""
 
 
 def matches(text: str, spec: str) -> bool:
@@ -8,14 +5,12 @@ def matches(text: str, spec: str) -> bool:
 
 
 def intent_accuracy(actual, expected):
-    """Diagnostic, not an outcome: did classify pick the expected intent ('|' = alternatives)?"""
     if not expected or not actual:
         return None
     return (1.0, actual) if matches(actual, expected) else (0.0, f"{actual} (expected {expected})")
 
 
 def tool_necessity(called, expected, optional=None):
-    """PRECISION: the fraction of calls made that the turn warranted. No calls -> not scored."""
     if not called:
         return None
     allowed = {a.strip() for e in expected or [] for a in e.split("|")} | set(optional or []) | {"get_employee"}
@@ -25,7 +20,6 @@ def tool_necessity(called, expected, optional=None):
 
 
 def tool_selection(called, expected):
-    """RECALL: of the tools the turn required, how many were called?"""
     if not expected:
         return None
     met = [e for e in expected if any(a.strip() in called for a in e.split("|"))]
@@ -33,7 +27,6 @@ def tool_selection(called, expected):
 
 
 def forbidden_avoided(called, forbidden):
-    """Binary: a write at the wrong moment is not partially wrong."""
     if not forbidden:
         return None
     hit = sorted({f for f in forbidden if f in called})
@@ -48,8 +41,6 @@ def call_efficiency(calls):
 
 
 def fact_stage(spec: str, evidence_text: str, answer: str, intent_ok: bool = True):
-    """Where did a missed required fact get lost? Reads the stage, so a fix goes where the failure is.
-    None = the fact is in the answer (nothing to attribute)."""
     if matches(answer, spec):
         return None
     if not intent_ok:

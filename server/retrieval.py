@@ -1,6 +1,3 @@
-"""Retrieval: vector + BM25 over OpenSearch, fused by rank (RRF), then reranked by the model.
-The audience filter lives inside EVERY query, so a restricted chunk never leaves the store
-for a caller who may not see it (reranking only ever sees already-filtered chunks)."""
 import json
 import re
 
@@ -30,7 +27,6 @@ def _filters(caller_id: str, corpus: str | None, extra: list | None = None) -> l
 
 
 def build_body(query: str, caller_id: str, k: int, corpus: str | None, extra: list | None = None) -> dict:
-    """Vector query body."""
     must = _filters(caller_id, corpus, extra)
     knn = {"vector": llm.embed(query), "k": k}
     if must:
@@ -39,7 +35,6 @@ def build_body(query: str, caller_id: str, k: int, corpus: str | None, extra: li
 
 
 def build_keyword_body(query: str, caller_id: str, k: int, corpus: str | None, extra: list | None = None) -> dict:
-    """BM25 query body with the same filters."""
     return {"size": k, "_source": SRC,
             "query": {"bool": {"must": [{"match": {"text": query}}], "filter": _filters(caller_id, corpus, extra)}}}
 
@@ -73,9 +68,6 @@ def rerank(query: str, hits: list[dict], n: int, chars: int = 350) -> list[dict]
 
 
 def _reserve_policy(query: str, caller_id: str, hits: list[dict], q) -> list[dict]:
-    """Questions that name a person or product match files about them, not the rule that governs
-    the answer. If no policy chunk made the cut, swap the last slot for the best policy chunk,
-    found by a search restricted to corpus=policies (same audience filter)."""
     pol = rrf([q(build_body(query, caller_id, POLICY_POOL, "policies")),
                q(build_keyword_body(query, caller_id, POLICY_POOL, "policies"))])
     if not pol:
@@ -95,8 +87,6 @@ _SYSTEMS: dict = {}
 
 
 def _known_systems(q, caller_id: str) -> list[str]:
-    """System names stored on the index (variants a+); empty on the baseline index. The audience filter
-    applies here too, so a restricted document never contributes even a name to a caller who may not see it."""
     f = audience_filter(caller_id)
     key = bool(f)
     if key not in _SYSTEMS:
@@ -111,11 +101,6 @@ def _known_systems(q, caller_id: str) -> list[str]:
 
 
 def _doc_candidates(query: str, caller_id: str, corpus: str | None, q) -> tuple[list[dict], list[dict]]:
-    """Variant c candidate documents (one hit per document, best chunk): the usual fused pool, then the best
-    contract / KB article / memo for each system the query names, then the best policies. Every query carries
-    the same audience filter. A system name only picks which documents to search; it never decides access.
-    Also returns `must`, which the model rerank may not drop: the best contract of each named system (at most 2),
-    the 2 governing policies (the model picks them among policies only) and one memo that also scored in the pool."""
     pool = rrf([q(build_body(query, caller_id, POOL, corpus)), q(build_keyword_body(query, caller_id, POOL, corpus))])
     typed, must = [], []
     for sysname in [x for x in _known_systems(q, caller_id) if re.search(rf"\b{re.escape(x)}\b", query, re.I)]:
@@ -147,7 +132,6 @@ def _doc_candidates(query: str, caller_id: str, corpus: str | None, q) -> tuple[
 @observe(as_type="retriever", name="retrieval.search", capture_input=False, capture_output=False)
 def search(query: str, caller_id: str, k: int = 5, corpus: str | None = None, os_client=None,
            mode: str = "rerank") -> list[dict]:
-    """mode: vector | hybrid | rerank."""
     if os_client is None:
         from server import opensearch
         os_client = opensearch.client()
@@ -194,10 +178,6 @@ def search(query: str, caller_id: str, k: int = 5, corpus: str | None = None, os
 
 
 def _with_more_of_top(hits: list, query: str, caller_id: str, q, n: int = 3) -> list:
-    """Variant c returns one chunk per document. For a long document the best chunk can be the wrong section: S9 t1 got
-    the career-paths chunk of making-a-career.md, while the promotion calendar and eligibility sit in 'Promotion Process',
-    which BM25 ranks 4th among that document's chunks (checked on the index). So the top document also contributes its
-    next `n` chunks (BM25 on the query, same audience filter, no model call). Short documents are one chunk: nothing added."""
     if not hits:
         return hits
     top = hits[0]["_source"]

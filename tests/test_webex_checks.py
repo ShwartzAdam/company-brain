@@ -1,4 +1,3 @@
-"""#21: the Webex checks run in pytest (not only by hand with --selftest), and each can fail for the case it exists for."""
 import sys
 from pathlib import Path
 

@@ -1,4 +1,3 @@
-"""The Maya checks must catch the failures they exist for, and pass a correct run."""
 import sys
 from pathlib import Path
 

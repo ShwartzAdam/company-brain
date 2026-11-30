@@ -1,5 +1,3 @@
-"""Classify step: one model call that labels the newest message. It IS the router.
-Adapted from ai-course lesson-10 stage01_policy.py (TurnPlan, planner prompt, window)."""
 import json
 import re
 from typing import Literal
@@ -81,7 +79,6 @@ PLAN_SCHEMA = TurnPlan.model_json_schema()
 
 
 def parse_plan(x) -> TurnPlan:
-    """A validated dict (forced tool call) or text. Garbage fails open for READS only: intent other, tools required."""
     try:
         if isinstance(x, str):
             x = json.loads(re.search(r"\{.*\}", x, re.S).group(0))
@@ -91,7 +88,6 @@ def parse_plan(x) -> TurnPlan:
 
 
 def window(messages: list[dict], keep: int = 2, closed=()) -> list[dict]:
-    """Last `keep` user turns verbatim (user message + the reply to it), minus turns of a topic the user closed."""
     msgs = [m for m in messages if m.get("intent") not in set(closed)]
     users = [i for i, m in enumerate(msgs) if m["role"] == "user"]
     return msgs[users[-keep]:] if len(users) >= keep else msgs
@@ -102,8 +98,6 @@ def render(messages: list[dict]) -> str:
 
 
 def _cap_replies(messages: list[dict], limit: int = 400) -> list[dict]:
-    """The planner needs to know what was said, not read it again: an assistant reply is cut at `limit` characters
-    (lesson 10 caps what the planner re-reads at 400). The user's own words are never cut."""
     return [{**m, "content": m["content"][:limit] + " ...[cut]"} if m["role"] == "assistant" and len(m["content"]) > limit else m
             for m in messages]
 

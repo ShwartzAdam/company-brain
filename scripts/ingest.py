@@ -1,4 +1,3 @@
-"""python scripts/ingest.py  -- (re)build the OpenSearch index from the dataset."""
 import sys
 from pathlib import Path
 

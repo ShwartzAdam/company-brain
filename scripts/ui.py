@@ -1,5 +1,3 @@
-"""streamlit run scripts/ui.py   (MCP server must be running: python -m server.server)
-Thin wrapper over the same handle_turn the tests call. Caller/group are sidebar inputs, never message text."""
 import sys
 import uuid
 from pathlib import Path
