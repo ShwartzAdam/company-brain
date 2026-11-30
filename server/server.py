@@ -19,7 +19,7 @@ READ = [tools.search_documents, tools.get_employee, tools.list_direct_reports,
         tools.check_asset_inventory, tools.list_employee_tickets, tools.read_approval,
         tools.list_access_requests, tools.seat_assignment_status]
 WRITE = [tools.create_access_request, tools.create_ticket, tools.request_approval, tools.release_access,
-         tools.record_consent]  # record_consent: called by application code only, in no loadout
+         tools.record_consent]
 
 
 def traced(fn):
@@ -39,7 +39,7 @@ def traced(fn):
                 out = fn(*a, **kw)
                 sp.update(output={"rows": len(out) if isinstance(out, list) else 1,
                                   **({"replayed": out["replayed"]} if isinstance(out, dict) and "replayed" in out else {})})
-            if fn in WRITE:  # writes are rare and the evidence that matters: do not wait for the batch timer
+            if fn in WRITE:
                 lf.flush()
             return out
         finally:

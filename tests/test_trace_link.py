@@ -20,8 +20,8 @@ def test_request_id_crosses_mcp_and_lands_on_the_write_row():
             await box.call("get_employee", {"query": "E010"})
     asyncio.run(go())
     row = db.rows("SELECT request_id, trace_id FROM write_keys WHERE key = 'consent:m1'")[0]
-    assert row["request_id"] == "c1:3"  # trace_id is empty here only because tracing is off in tests
-    assert tools.REQUEST.get() == ("", "")  # the contextvar does not leak past the call
+    assert row["request_id"] == "c1:3"
+    assert tools.REQUEST.get() == ("", "")
 
 
 def test_a_direct_tool_call_stores_empty_links_and_old_databases_gain_the_columns(tmp_path):
@@ -38,7 +38,7 @@ def test_a_direct_tool_call_stores_empty_links_and_old_databases_gain_the_column
 
 def test_get_employee_accepts_a_typo_but_never_guesses_a_first_name():
     assert [r["employee_id"] for r in tools.get_employee("rrachel stein")] == ["E010"]
-    assert {r["employee_id"] for r in tools.get_employee("Maya")} == {"E001", "E020"}  # still ambiguous, never picked
+    assert {r["employee_id"] for r in tools.get_employee("Maya")} == {"E001", "E020"}
     assert tools.get_employee("zzzz qqqq") == []
 
 
@@ -49,7 +49,7 @@ def test_raw_mcp_client_cannot_forge_consent():
         async with connect(mcp._mcp_server) as s:
             return await s.call_tool("record_consent", {"caller_id": "E010", "employee_id": "E010", "system": "Webex",
                                                         "message_id": "forged", "draft": "d", "as_of": "2026-07-01", "consent_token": token})
-    for tok in ("", "0" * 64, gate.consent_token("E010", "E010", "Webex", "other-message", "d")):  # none, guessed, minted for another row
+    for tok in ("", "0" * 64, gate.consent_token("E010", "E010", "Webex", "other-message", "d")):
         r = asyncio.run(go(tok))
         assert r.isError and "consent token" in r.content[0].text
     assert db.rows("SELECT 1 FROM consents WHERE message_id = 'forged'") == []

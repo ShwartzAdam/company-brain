@@ -25,7 +25,7 @@ class TurnResult:
     request_id: str
     error: str = ""
     extra: dict = field(default_factory=dict)
-    trace_id: str = ""   # the Langfuse trace of this turn: the id the submission index lists
+    trace_id: str = ""
 
 
 FAILED_ANSWER = "I couldn't finish this request because of an internal error or timeout, so nothing was done. Please try again."
@@ -59,18 +59,18 @@ async def ahandle_turn(caller_id: str, caller_group: str, thread_id: str, messag
         async def run(box):
             cfg["configurable"]["toolbox"] = box
             cfg["configurable"]["webex_port"] = webex_port or WebexWorkflow(box)
-            box.ctx = {"as_of": as_of, "conversation_id": thread_id, "request_id": request_id}  # application-set, never the model
+            box.ctx = {"as_of": as_of, "conversation_id": thread_id, "request_id": request_id}
             lf = get_client()
             identity = {"caller_id": caller_id, "caller_group": caller_group, "request_id": request_id, "as_of": as_of,
                         "case_id": case_id or thread_id, "turn": str(turn if turn is not None else n)}
-            lf.update_current_span(input=message, metadata=identity)  # at the START: a crashed turn is still attributable
+            lf.update_current_span(input=message, metadata=identity)
             trace_id = lf.get_current_trace_id() or ""
             box.ctx["trace_id"] = trace_id
             try:
                 with propagate_attributes(session_id=thread_id, user_id=caller_id, metadata=identity, environment=environment,
                                           tags=["novaops", "turn"]):
                     out = await asyncio.wait_for(g.ainvoke({"message": message}, cfg), config.TURN_TIMEOUT_S)
-            except Exception as e:  # noqa: BLE001  (a timeout is one too): a turn never raises, it ends `failed`
+            except Exception as e:  # noqa: BLE001
                 why = (f"turn timed out after {config.TURN_TIMEOUT_S:g}s" if isinstance(e, asyncio.TimeoutError)
                        else f"{type(e).__name__}: {e}")[:300]
                 lf.update_current_span(output=f"failed: {why}", level="ERROR", status_message=why,
@@ -131,7 +131,7 @@ async def aresume_pending(caller_id: str, caller_group: str, thread_id: str, as_
                                       tags=["novaops", "resume"]):
                 try:
                     r = await asyncio.wait_for(_resume(box, g, cfg, st, pend, Command), config.TURN_TIMEOUT_S)
-                except Exception as e:  # noqa: BLE001  same rule as a turn: a broken resume is `failed`, never an escaping error
+                except Exception as e:  # noqa: BLE001
                     why = (f"resume timed out after {config.TURN_TIMEOUT_S:g}s" if isinstance(e, asyncio.TimeoutError)
                            else f"{type(e).__name__}: {e}")[:300]
                     r = TurnResult(FAILED_ANSWER, "failed", "webex", [], [], [], "access_request", rid, why)
@@ -151,13 +151,12 @@ async def _resume(box, g, cfg, st, pend, Command) -> TurnResult:
     if not pend:
         return TurnResult("Nothing is pending on this conversation.", "completed", "webex", [], [], [], "access_request", rid)
     checks = {k: await release_pending_check(box, p) for k, p in pend.items()}
-    if not all(checks.values()):  # rows not all approved: stay paused, write nothing
+    if not all(checks.values()):
         text = " ".join([graph.resume_text(k, {"released": False, "approvals": await _status(box, p)}) for k, p in pend.items()])
         return TurnResult(text, "pending", "webex", [], [], [], "access_request", rid)
-    if st.next:  # the interrupt is still there: resume the graph itself
+    if st.next:
         out = await g.ainvoke(Command(resume="rows-recorded"), cfg)
         return TurnResult(out["answer"], out["status"], "webex", [], [], [], "access_request", rid, extra={"pending": out.get("pending")})
-    # the interrupt was dropped by a later turn on this thread: same release, from the persisted pending record
     notes, new = [], dict(st.values["pending"])
     for k, p in pend.items():
         r = await release_pending(box, p)

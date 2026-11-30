@@ -17,7 +17,7 @@ def final_status(*, error: bool, clarify: bool, refuse: bool, action_unreleased:
 
 
 _NEG = re.compile(r"\b(no|not|never|nothing|none|without|cannot|can't|hasn't|haven't|wasn't|isn't)\b|n't\b", re.I)
-_CLAUSE = re.compile(r";|\b(?:but|however|although|though)\b", re.I)  # not commas: "Nothing, including X, has been filed"
+_CLAUSE = re.compile(r";|\b(?:but|however|although|though)\b", re.I)
 
 
 def _negated(sentence: str, m: re.Match) -> bool:

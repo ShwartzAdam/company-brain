@@ -35,7 +35,7 @@ def test_citations_require_a_source_and_reject_invented_ones():
     assert mc.check_citations([rec(S2, 3, "OT005 is blocked.", ["list_onboarding_tasks"])]) == []
     inv = mc.check_citations([rec(S2, 2, "See [documents/policies/made_up.md].", ["search_documents"], [src])])
     assert any("never retrieved" in f for f in inv)
-    assert mc.check_citations([rec(mc.S9, 4, "Not available.", ["search_documents"])]) == []  # refusal exempt
+    assert mc.check_citations([rec(mc.S9, 4, "Not available.", ["search_documents"])]) == []
 
 
 def test_writes_flag_write_tool_and_changed_tables():
@@ -76,7 +76,7 @@ def test_faithful_flags_low_score_and_accumulates_session_evidence():
     recs = [dict(rec(S2, 1, "ok"), user="a", evidence=[{"tool": "t", "args": {}, "result": []}]),
             dict(rec(S2, 2, "invented fact"), user="b", evidence=[])]
     f = mc.check_faithful(recs, judge)
-    assert len(f) == 1 and "t2" in f[0] and seen == [(1, 1), (2, 1)]  # t2 still sees t1's evidence
+    assert len(f) == 1 and "t2" in f[0] and seen == [(1, 1), (2, 1)]
 
 
 def test_args_check_catches_wrong_employee_and_ignores_uncalled_tools():

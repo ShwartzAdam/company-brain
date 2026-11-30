@@ -8,7 +8,7 @@ from langfuse import get_client, observe
 
 from brain import config
 
-_backend = None  # tests install a fake via set_backend()
+_backend = None
 MAX_RETRY_TOKENS = 4000
 
 
@@ -96,11 +96,10 @@ def structured(messages: list[dict], system: str, schema: dict, name: str = "res
     fakes) answers through complete() and the JSON is pulled from its text; the schema check is the same."""
     b, last = _get(), None
     for attempt in range(retries + 1):
-        # A forced call cut off by the token cap comes back as `malformed_tool_use`, so each retry doubles the room.
         room = min(MAX_RETRY_TOKENS, max_tokens * 2 ** attempt)
         try:
             if hasattr(b, "structured"):
-                out = b.structured(messages, system, name, schema, room, min(0.3, temperature + 0.15 * attempt))  # a little warmer each retry (max 0.3), so the same bad output is less likely to repeat
+                out = b.structured(messages, system, name, schema, room, min(0.3, temperature + 0.15 * attempt))
             else:
                 out = _json_from_text(b.complete(messages, system, max_tokens, temperature))
             jsonschema.validate(out, schema)
@@ -110,9 +109,8 @@ def structured(messages: list[dict], system: str, schema: dict, name: str = "res
                 model_parameters={"max_tokens": max_tokens, "temperature": temperature, "forced_tool": name},
                 usage_details=getattr(b, "last_usage", None))
             return out
-        except (ValueError, jsonschema.ValidationError) as e:  # retry only output problems, not API errors
+        except (ValueError, jsonschema.ValidationError) as e:
             last = e
-    # a failed call is still a generation a reader must be able to see: named, with model, usage and the reason
     get_client().update_current_generation(
         name=f"llm.structured:{name}", level="ERROR", status_message=f"no valid {name}: {str(last)[:300]}",
         metadata={"attempts": retries + 1}, input=[{"role": "system", "content": system}] + messages, model=config.MODEL_ID,

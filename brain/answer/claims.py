@@ -34,10 +34,10 @@ def ground(text: str, allowed: set) -> tuple[str, AnswerClaims]:
         if s.startswith("db:") and "/" in s:
             by_id.setdefault(s.rsplit("/", 1)[1], []).append(s)
     parts = re.split(r"((?<=[.!?])[ \t]+|\s*\n\s*)", text.strip()) + [""]
-    segs = []  # [sentence, separator after it]
+    segs = []
     for sent, sep in zip(parts[::2], parts[1::2]):
         m = _LEAD_CITES.match(sent) if segs else None
-        if m:  # "E010. [src] She starts" -> the citation closes the previous sentence
+        if m:
             rest = sent[m.end():]
             if rest.strip() in ("", ".", "!", "?"):
                 segs[-1] = [segs[-1][0] + segs[-1][1] + sent, sep]
@@ -52,7 +52,7 @@ def ground(text: str, allowed: set) -> tuple[str, AnswerClaims]:
             continue
         have = [c for c in _CITE.findall(sent) if c in allowed or c.split("#")[0].strip() in allowed]
         extra = [] if have else [s for i in dict.fromkeys(_ID.findall(sent)) for s in by_id.get(i, [])][:3]
-        if extra:  # the sentence names an id the evidence holds: attach that row, before the closing punctuation
+        if extra:
             tail = re.search(r"[.!?]+$", sent)
             sent = (sent[:tail.start()] if tail else sent) + "".join(f" [{s}]" for s in extra) + (tail.group(0) if tail else "")
         out.append(sent + sep)
@@ -65,7 +65,7 @@ def clean_citations(text: str, allowed: set, numbered: dict | None = None) -> tu
     Any other bracket that is not a source in this turn's evidence or facts ([constraints], [user instruction]) is removed."""
     for n, srcs in (numbered or {}).items():
         text = text.replace(f"[{n}]", "".join(f"[{x}]" for x in srcs))
-    dropped = [b for b in re.findall(r"\[([^\[\]]+)\]", text) if b not in allowed and b.split("#")[0].strip() not in allowed]  # innermost brackets only
+    dropped = [b for b in re.findall(r"\[([^\[\]]+)\]", text) if b not in allowed and b.split("#")[0].strip() not in allowed]
     for b in dropped:
         text = text.replace(f"[{b}]", "")
     return re.sub(r"\s+([.,;])", r"\1", re.sub(r" {2,}", " ", text)).strip(), dropped

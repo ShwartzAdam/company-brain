@@ -9,13 +9,13 @@ INDEX_BODY = {
         "vector": {"type": "knn_vector", "dimension": config.EMBED_DIM,
                    "method": {"name": "hnsw", "space_type": "innerproduct"}},
         "text": {"type": "text"},
-        "source": {"type": "keyword"},     # documents/<corpus>/<file>.md
+        "source": {"type": "keyword"},
         "corpus": {"type": "keyword"},
-        "audience": {"type": "keyword"},   # all | manager (missing front matter => all)
+        "audience": {"type": "keyword"},
         "title": {"type": "keyword"},
         "section": {"type": "keyword"},
-        "doc_type": {"type": "keyword"},   # variants a+: contract | kb_article | policy | memo | ...
-        "system": {"type": "keyword"},     # variants a+: Webex, Salesforce, ... (may be several)
+        "doc_type": {"type": "keyword"},
+        "system": {"type": "keyword"},
     }},
 }
 

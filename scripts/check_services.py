@@ -17,7 +17,7 @@ def check(name):
     def wrap(fn):
         try:
             results[name] = ("PASS", fn())
-        except Exception as e:  # report the failure, keep going
+        except Exception as e:
             results[name] = ("FAIL", f"{type(e).__name__}: {str(e)[:160]}")
         return fn
     return wrap

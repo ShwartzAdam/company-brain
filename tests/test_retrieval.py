@@ -17,9 +17,8 @@ def test_reserve_policy_replaces_last_slots_with_policy_picks(fake_llm):
     hits = [_hit(i) for i in range(5)]
     out = retrieval._reserve_policy("can a sales employee get access?", "E010", hits, q)
     assert len(out) == 5
-    assert [h["_id"] for h in out[:3]] == ["0", "1", "2"]          # specific files keep the top slots
-    assert all(h["_source"]["corpus"] == "policies" for h in out[3:])  # the rule gets the reserved ones
-    # the policy search carries the caller's audience filter and the corpus filter
+    assert [h["_id"] for h in out[:3]] == ["0", "1", "2"]
+    assert all(h["_source"]["corpus"] == "policies" for h in out[3:])
     for b in bodies:
         s = str(b)
         assert "'audience': 'all'" in s and "'corpus': 'policies'" in s
@@ -49,7 +48,6 @@ def test_playbook_unreachable_for_non_manager_even_when_named_and_open_for_a_man
         for b in cap.bodies:
             s = str(b)
             assert ("'audience': 'all'" in s) != is_mgr, (who, s)
-    # the tool path: an unknown or hallucinated corpus is dropped, the audience filter is not
     cap = _Capture()
     import server.opensearch as os_mod
     orig = os_mod.client
@@ -115,14 +113,14 @@ class _Corpora:
 
 
 def test_a_wrong_corpus_guess_does_not_hide_the_document(fake_llm):
-    fake_llm.reply = "[2, 0, 1]"  # the model reranker puts the offer letter first
+    fake_llm.reply = "[2, 0, 1]"
     cap = _Corpora()
     out = retrieval.search("Maya Cohen offer letter day one", "E004", k=5, corpus="contracts", os_client=cap)
     srcs = [h["source"] for h in out]
-    assert "documents/employment/maya_cohen_offer_letter.md" in srcs  # the old hard filter returned only contracts
-    assert srcs[0].startswith("documents/contracts/")                 # the preferred corpus still comes first
-    assert any("{'term': {'corpus': 'contracts'}}" in str(b) for b in cap.bodies)  # the preferred corpus was searched ...
-    assert any("{'term': {'corpus'" not in str(b) for b in cap.bodies)               # ... and so was the whole index
+    assert "documents/employment/maya_cohen_offer_letter.md" in srcs
+    assert srcs[0].startswith("documents/contracts/")
+    assert any("{'term': {'corpus': 'contracts'}}" in str(b) for b in cap.bodies)
+    assert any("{'term': {'corpus'" not in str(b) for b in cap.bodies)
 
 
 def test_widening_a_corpus_never_widens_the_audience(fake_llm):

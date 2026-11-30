@@ -85,10 +85,10 @@ def _selftest():
     assert check_status_agrees("pending", "I've filed it.") and check_status_agrees("pending", "AR001 is pending.") == []
     ok = {"message_id": "c:1", "employee_id": "E010"}
     assert check_write_needs_consent(["ar:E010:S001:c"], []) and check_write_needs_consent(["ar:E010:S001:c"], [ok]) == []
-    assert check_write_needs_consent(["ar:E010:S001:c"], [{"message_id": "other:1", "employee_id": "E010"}])  # another conversation
-    assert check_write_needs_consent(["ar:E010:S001:c"], [{"message_id": "c:1", "employee_id": "E009"}])      # another employee
+    assert check_write_needs_consent(["ar:E010:S001:c"], [{"message_id": "other:1", "employee_id": "E010"}])
+    assert check_write_needs_consent(["ar:E010:S001:c"], [{"message_id": "c:1", "employee_id": "E009"}])
     assert check_write_needs_consent(["ap:AP001:c", "rel:AR001:c"], [ok]) == [] and check_write_needs_consent(["ap:AP001:c"], [])
-    assert check_write_needs_consent(["consent:c:1"], []) == []  # the consent write itself needs none
+    assert check_write_needs_consent(["consent:c:1"], []) == []
     print("webex_checks selftest ok")
 
 

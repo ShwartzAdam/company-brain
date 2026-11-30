@@ -3,7 +3,6 @@ import sqlite3
 
 from brain import config
 
-# Our own table (dataset untouched): one row per idempotent write.
 
 from brain.webex import gate
 EXTRA = """CREATE TABLE IF NOT EXISTS write_keys (
@@ -32,7 +31,7 @@ def conn(path=None) -> sqlite3.Connection:
     c = sqlite3.connect(p, check_same_thread=False)
     c.row_factory = sqlite3.Row
     have = {r[1] for r in c.execute("PRAGMA table_info(write_keys)")}
-    for col in ("request_id", "trace_id"):  # a database built before Step 5 gains the trace-link columns
+    for col in ("request_id", "trace_id"):
         if have and col not in have:
             c.execute(f"ALTER TABLE write_keys ADD COLUMN {col} TEXT NOT NULL DEFAULT ''")
             c.commit()

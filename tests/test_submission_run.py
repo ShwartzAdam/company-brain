@@ -56,8 +56,8 @@ def test_the_real_set_is_27_and_a_dry_run_replays_all_of_it_on_the_right_threads
     rows = rs.dry_run(t)
     assert len(rows) == 27 and all(r["trace_id"] and r["status"] for r in rows)
     sess = [r for r in rows if r["item"] == "M-S-01"]
-    assert len(sess) == 12 and len({r["thread"] for r in sess}) == 1  # one thread, so turn 12 can see turn 1
-    assert len({r["thread"] for r in rows if r["turn"] is None}) == 6  # every one-shot input starts its own thread
+    assert len(sess) == 12 and len({r["thread"] for r in sess}) == 1
+    assert len({r["thread"] for r in rows if r["turn"] is None}) == 6
 
 
 def test_run_all_survives_a_hung_and_a_raising_turn_and_saves_after_every_turn():
@@ -74,6 +74,6 @@ def test_run_all_survives_a_hung_and_a_raising_turn_and_saves_after_every_turn()
         return SimpleNamespace(trace_id="abcdef123", status="completed", intent="other", request_id="r")
 
     rows = asyncio.run(rs.run_all(turns, handle, lambda: None, save=lambda r: saved.append(len(r)), timeout=0.2))
-    assert saved == [1, 2, 3]  # written after every turn, not once at the end
+    assert saved == [1, 2, 3]
     assert [r["status"] for r in rows] == ["failed", "failed", "completed"]
     assert rows[0]["error"] == "timeout" and "boom" in rows[1]["error"]

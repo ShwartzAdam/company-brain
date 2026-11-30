@@ -43,7 +43,7 @@ def mutate(fn):
 def test_each_missing_piece_is_named():
     v, f = mutate(lambda o: o[0]["metadata"].pop("caller_group"))
     assert v == "FAIL" and any("caller_group" in x for x in f)
-    assert any("out of order" in x for x in mutate(lambda o: o[3].update(start_time="2026-07-01T12:00:00"))[1])  # scope before classify
+    assert any("out of order" in x for x in mutate(lambda o: o[3].update(start_time="2026-07-01T12:00:00"))[1])
     assert any("no tool.check_software_subscription" in x for x in mutate(lambda o: o.pop(5))[1])
     assert any("request_id" in x for x in mutate(lambda o: o[5]["metadata"].update(request_id="other"))[1])
     assert any("no model" in x for x in mutate(lambda o: o[2].pop("model"))[1])

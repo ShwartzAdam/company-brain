@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Fails if a staged file looks like a secret, or if .env / data/ / *.db is staged.
 set -u
 bad=0
 if git diff --cached --name-only | grep -E '(^|/)\.env$|^data/|\.db$|\.sqlite$' ; then
