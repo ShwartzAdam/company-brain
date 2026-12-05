@@ -12,8 +12,8 @@ from brain import config, llm
 
 ALLOWED_AUDIENCE = {"all", "manager"}
 WINDOW, OVERLAP = 250, 50
-WHOLE_DOC_WORDS = 300   # variant a+: a doc this short is one entry, not one chunk per heading
-MIN_CHUNK_WORDS = 40    # variant a+: a smaller piece of a long doc is merged into its neighbour
+WHOLE_DOC_WORDS = 300
+MIN_CHUNK_WORDS = 40
 LONG_CORPORA = {"handbook", "manager_playbook"}
 DOC_TYPE = {"contracts": "contract", "employment": "employment", "handbook": "handbook",
             "internal_memos": "memo", "it_kb": "kb_article", "manager_playbook": "manager_playbook",
@@ -103,7 +103,7 @@ def _systems(fields: dict, title: str, known: set[str]) -> list[str]:
 
 def _clean(body: str) -> str:
     text = "\n".join(l for l in body.splitlines() if not NOISE.match(l.strip()))
-    return re.sub(r"^#{2,6} .*\n\s*(?=#{2,6} |\Z)", "", text, flags=re.M)  # a heading left with no body
+    return re.sub(r"^#{2,6} .*\n\s*(?=#{2,6} |\Z)", "", text, flags=re.M)
 
 
 def _prefix(doc_type: str, systems: list[str], title: str) -> str:
@@ -117,7 +117,7 @@ def _merge_small(pieces: list[tuple[str, str]]) -> list[tuple[str, str]]:
             out[-1] = (out[-1][0], out[-1][1] + "\n" + text)
         else:
             out.append((name, text))
-    if len(out) > 1 and len(out[0][1].split()) < MIN_CHUNK_WORDS:  # a small first piece joins the second
+    if len(out) > 1 and len(out[0][1].split()) < MIN_CHUNK_WORDS:
         out[1] = (out[1][0], out[0][1] + "\n" + out[1][1])
         out.pop(0)
     return out
@@ -173,10 +173,10 @@ def run(recreate: bool = True) -> int:
         r["vector"] = llm.embed(r["text"])
         if i % 50 == 0:
             print(f"embedded {i}/{len(recs)}", flush=True)
-    if recreate:  # only after every chunk is embedded: a run that dies while embedding must not leave an empty index
+    if recreate:
         opensearch.recreate_index(c)
     helpers.bulk(c, [{"_index": config.INDEX_NAME, "_source": r} for r in recs])
-    for _ in range(30):  # aoss has no manual refresh
+    for _ in range(30):
         try:
             if c.count(index=config.INDEX_NAME)["count"] >= len(recs):
                 break

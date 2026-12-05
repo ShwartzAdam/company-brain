@@ -3,10 +3,10 @@
 import json
 import re
 
-EVIDENCE_CHARS = 12000  # the whole evidence block. 8 whole-document results are about 1400 characters each
+EVIDENCE_CHARS = 12000
 
 
-MIN_ITEM_CHARS = 1500   # no single result is squeezed below this, however many there are
+MIN_ITEM_CHARS = 1500
 
 
 def shrink(result, limit: int = EVIDENCE_CHARS):
@@ -68,7 +68,7 @@ def ambiguous_first_name(ev: list):
             if any(x["tool"] == "get_employee" and len(found := [r for r in (x["result"] if isinstance(x["result"], list) else [])
                                                                   if isinstance(r, dict) and r.get("employee_id")]) == 1
                    and found[0]["employee_id"] in ids for x in ev[i + 1:]):
-                continue  # a later lookup returned exactly one of the ambiguous people: the model resolved it from the conversation
+                continue
             return q, [(r["employee_id"], r["full_name"]) for r in rows]
     return None
 
@@ -105,7 +105,7 @@ def row_facts(evidence: list) -> list[str]:
             if src.startswith("db:"):
                 body = ", ".join(f"{k}={v}" for k, v in part.items() if k != "source" and v not in (None, ""))
                 out.append(f"[{src}] {body}"[:240])
-            elif src.startswith("documents/") and part.get("text") and docs < 3:  # top passages, so follow-ups need no new search
+            elif src.startswith("documents/") and part.get("text") and docs < 3:
                 docs += 1
                 out.append(f"[{src}] {part.get('section', '')}: {' '.join(part['text'].split())[:300]}")
     return out

@@ -19,7 +19,6 @@ from brain.answer.status import STATUSES, answer_agrees  # noqa: E402
 ROOT_KEYS = ("caller_id", "caller_group", "request_id", "as_of", "case_id", "turn", "scope", "intent",
              "visible_tools", "tool_sequence", "status")
 RESUME_KEYS = ("caller_id", "request_id", "resume_of", "status")
-# a write may only follow the step that justifies it
 WRITE_ORDER = ["record_consent", "create_access_request", "request_approval", "release_access"]
 
 
@@ -84,7 +83,7 @@ def verdict(obs) -> tuple[str, list[str]]:
     rid = rm.get("request_id")
     names = [g(o, "name") for o in obs]
 
-    if not resume:  # classify -> scope -> (gather|handoff) -> answer, in start order
+    if not resume:
         order = [n for n in names if n in ("classify", "scope", "gather", "handoff", "answer")]
         want = ["classify", "answer"] if rm.get("intent") == "ambiguous" else ["classify", "scope", "answer"]
         pos = [order.index(n) if n in order else -1 for n in want]
@@ -119,7 +118,7 @@ def verdict(obs) -> tuple[str, list[str]]:
             if not g(o, "model"):
                 f.append(f"generation {g(o, 'name')} has no model")
             if str(g(o, "level")).endswith("ERROR"):
-                continue  # a failed call carries its reason, and Bedrock reports no usage for a malformed tool call
+                continue
             if not (u.get("total") or u.get("input")):
                 f.append(f"generation {g(o, 'name')} has no usage")
     cls = next((o for o in obs if g(o, "name") == "classify"), None)

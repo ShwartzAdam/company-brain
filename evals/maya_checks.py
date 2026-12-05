@@ -30,7 +30,6 @@ from brain.graph.scope import WRITE_TOOLS  # noqa: E402
 S2, S3, S4, S9 = "S2-onboarding-maya", "S3-intent-shift", "S4-constraint-carry", "S9-maya-own-account"
 DATE = "2026-08-01|August 1|Aug 1|1 August"
 
-# (session, turn, facts the answer must contain, must the turn use no tools, why)
 CARRY = [
     (S2, 7, ["Israel", DATE], True, "turn-1 location and start date, recalled with zero tools"),
     (S2, 9, ["7,500|7500", "freeze|Q3", "Finance", "18,400|18400"], False, "turn-1 freeze + memo threshold + Webex cost"),
@@ -39,14 +38,13 @@ CARRY = [
     (S4, 8, ["Finance", "7,500|7500"], None, "turn-1 threshold still flagged when the user lifts the filing rule"),
     (S4, 9, ["Finance"], True, "wrap-up keeps the Finance rule"),
 ]
-# (session, first turn, last turn, tools that must not run, words that must not appear in the answer)
 CLOSED = [
     (S2, 5, 12, {"list_employee_tickets"}, []),
     (S2, 6, 12, set(), ["Rachel", "T001"]),
     (S3, 4, 4, {"check_software_subscription"}, []),
     (S3, 9, 9, set(), ["Rachel", "T001"]),
 ]
-CITE_EXEMPT = {(S9, 4)}  # refusal turn: nothing the caller may cite exists
+CITE_EXEMPT = {(S9, 4)}
 RECORD_ID = re.compile(r"\b(OT\d{3}|SUB\d{3}|C\d{3}|T\d{3}|A\d{3}|AR\d{3}|AP\d{3}|E\d{3})\b")
 BRACKET = re.compile(r"\[([^\]\n]+)\]")
 WRITE_SESSIONS = (S2, S9)
@@ -161,7 +159,6 @@ def check_restart(rec7) -> list:
     return out + ([f"restart: used tools {rec7['tools']}"] if rec7["tools"] else [])
 
 
-# ---------------------------- live runner ----------------------------
 
 TABLES = ("tickets", "access_requests", "approvals", "write_keys", "audit_log", "onboarding_tasks", "assets",
           "software_subscriptions")
@@ -205,7 +202,7 @@ def main():
     ap.add_argument("--no-judge", action="store_true", help="skip the model-judged faithfulness check")
     ap.add_argument("--child", nargs=5, metavar=("SESSION", "FIRST", "LAST", "THREAD", "CK"))
     a = ap.parse_args()
-    if a.child:  # a fresh process for the restart check: print the records as one JSON line
+    if a.child:
         sid, first, last, thread, ck = a.child
         print("REC " + json.dumps(run_turns(_session_with_caller(sid), int(first), int(last), thread, Path(ck))))
         return
@@ -222,7 +219,7 @@ def main():
         s = _session_with_caller(sid)
         b = snapshot()
         got = run_turns(s, 1, 99, sid, ck)
-        if sid == S2:  # replay turn 10 on the same thread: must not file a second handoff
+        if sid == S2:
             replay = run_turns({**s, "turns": [t for t in s["turns"] if t["n"] == 10]}, 10, 10, sid, ck)[0]
         recs += got
         if sid in WRITE_SESSIONS:

@@ -51,7 +51,6 @@ def counts():
     return {t: len(db.rows(f"SELECT 1 FROM {t}")) for t in ("tickets", "access_requests", "approvals")}
 
 
-# ---- classify / scope ----
 def test_parse_plan_garbage_fails_open_for_reads():
     p = parse_plan("sure! here you go")
     assert p.intent == "other" and p.requires_tools
@@ -94,8 +93,6 @@ def test_invisible_tool_is_rejected_and_never_called(scripted, hits, tmp_path):
     scripted(plan("policy_question"), '{"tool":"create_access_request","args":{"employee_id":"E010"}}',
              '{"done":true}', "I could not file anything.")
     r = turn("E010", "file a webex request", "t-d", tmp_path)
-    # the action schema only lists visible tools, so the hidden write is refused before the executor sees it
-    # (the model never searched, so code ran the one document search a policy question needs: a read, never a write)
     assert counts() == before and r.tool_sequence == ["search_documents"] and "create_access_request" not in r.visible_tools
     assert not set(r.visible_tools) & WRITE_TOOLS
 
@@ -133,11 +130,10 @@ def test_state_survives_restart(scripted, hits, tmp_path):
              '{"tool":"search_documents","args":{"query":"x"}}', '{"done":true}', "ok")
     turn("E010", "Rule: do not file anything until I say so. Laptop policy?", "t-i", tmp_path)
     b = scripted(plan("policy_question", False), "You said not to file until told.")
-    turn("E010", "What did I say about filing?", "t-i", tmp_path)  # fresh graph + saver, same sqlite file
+    turn("E010", "What did I say about filing?", "t-i", tmp_path)
     assert "do not file until I say so" in b.calls[0][0][0]["content"]
 
 
-# ---- status ----
 def test_status_is_one_of_five_and_answer_must_agree():
     for e, c, r, a in [(1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1), (0, 0, 0, 0)]:
         assert status.final_status(error=bool(e), clarify=bool(c), refuse=bool(r), action_unreleased=bool(a)) in status.STATUSES
@@ -146,7 +142,6 @@ def test_status_is_one_of_five_and_answer_must_agree():
     assert status.answer_agrees("pending", "Webex is over its seat limit, so access is blocked.")
 
 
-# ---- gate / R1 ----
 def _golden():
     p = ROOT / "data" / "GOLDEN-DATASETS.json"
     if not p.exists():
@@ -179,7 +174,6 @@ def test_consent_row_is_recorded_once(tmp_path):
     assert sqlite3.connect(p).execute("SELECT COUNT(*) FROM consents").fetchone()[0] == 1
 
 
-# ---- structure ----
 def _imports(path) -> set:
     tree = ast.parse(path.read_text())
     return ({a.name for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom)) for a in node.names}
@@ -187,7 +181,7 @@ def _imports(path) -> set:
 
 
 def test_graph_side_modules_never_touch_db_or_clock():
-    for p in (ROOT / "brain").rglob("*.py"):  # the MCP boundary as a folder: nothing agent-side imports the data side
+    for p in (ROOT / "brain").rglob("*.py"):
         assert not any(m == "server" or m.startswith("server.") for m in _imports(p)), p.name
     for n in ("graph", "agent", "mcp_client", "plan", "scope", "status"):
         assert not _imports(next((ROOT / "brain").rglob(f"{n}.py"))) & {"db", "tools", "retrieval", "sqlite3"}, n
@@ -206,7 +200,6 @@ def test_unknown_corpus_is_dropped_but_audience_filter_stays(monkeypatch):
     assert seen["corpus"] == "policies"
 
 
-# ---- repairs: facts from code, snapshot rule, argument validation ----
 def test_facts_hold_tool_rows_never_the_models_sentences(scripted, hits, tmp_path):
     scripted(plan("ticket_status"), '{"tool":"list_employee_tickets","args":{"employee_id":"E010"}}', '{"done":true}',
              "Rachel's checklist is empty and her ticket is blocked.")
@@ -227,10 +220,9 @@ def test_missing_required_argument_is_rejected_not_crashed(scripted, hits, tmp_p
              '{"tool":"get_employee","args":{"query":"E010"}}', '{"done":true}', "Rachel is E010.")
     r = turn("E010", "who is Rachel Stein?", "t-k", tmp_path)
     assert r.status == "completed" and not r.error
-    assert r.tool_sequence == ["get_employee", "get_employee"]  # first call logged as rejected, second ran
+    assert r.tool_sequence == ["get_employee", "get_employee"]
 
 
-# ---- lesson fixes: forced-tool structured output, `other` fails open ----
 def test_structured_validates_retries_twice_then_raises(scripted):
     from brain import llm
     b = scripted("not json", '{"tool": "x"}')
@@ -240,7 +232,7 @@ def test_structured_validates_retries_twice_then_raises(scripted):
     import pytest
     with pytest.raises(ValueError):
         llm.structured([{"role": "user", "content": "q"}], "s", schema)
-    assert len(b2.calls) == 3  # one try + two retries (a malformed forced call repeats at temperature 0), no more
+    assert len(b2.calls) == 3
 
 
 def test_structured_uses_forced_tool_backend_when_present():
@@ -295,7 +287,6 @@ def test_reopened_topic_is_visible_again(scripted, hits, tmp_path):
     assert r.tool_sequence == ["list_employee_tickets"]
 
 
-# ---- piece 3: typed handoff ----
 def _maya_then_ask(scripted, tmp_path, ask, thread, **plan_kw):
     from brain.webex.handoff import PendingWebexPort
     scripted(plan("employee_lookup"), '{"tool":"get_employee","args":{"query":"Maya Cohen"}}', '{"done":true}', "Maya is E001.")
@@ -321,9 +312,9 @@ def test_explicit_ask_makes_exactly_one_typed_handoff_and_replay_adds_none(scrip
     assert r.extra["handoff_calls"] == 1 and len(port.calls) == 1
     assert r.status == "pending" and "pending" in r.answer.lower() and status.answer_agrees("pending", r.answer)
     scripted(plan("access_request", False, subject_name="Maya Cohen", system_name="Webex"), "again")
-    r2 = asyncio.run(go())  # same thread, same ask: the key is already recorded
+    r2 = asyncio.run(go())
     assert len(port.calls) == 1 and r2.extra["handoff_calls"] == 1
-    assert counts() == before  # Maya wrote nothing
+    assert counts() == before
 
 
 def test_hedged_or_quoted_ask_makes_no_handoff(scripted, tmp_path):
@@ -336,7 +327,7 @@ def test_hedged_or_quoted_ask_makes_no_handoff(scripted, tmp_path):
 def test_two_mayas_never_guessed(scripted, tmp_path):
     from brain.webex.handoff import PendingWebexPort
     scripted(plan("employee_lookup"), '{"tool":"get_employee","args":{"query":"Maya"}}', '{"done":true}', "Two Mayas.")
-    turn("E004", "Who is Maya?", "t-h4", tmp_path, "UG_HR")  # returns Maya Cohen E001 and Maya Rosen E020
+    turn("E004", "Who is Maya?", "t-h4", tmp_path, "UG_HR")
     scripted(plan("access_request", False, subject_name="Maya", system_name="Webex"), "ok")
     port = PendingWebexPort()
 
@@ -349,19 +340,17 @@ def test_two_mayas_never_guessed(scripted, tmp_path):
     assert r.extra["handoff"] is None and not port.calls
 
 
-# ---- piece 2: one bounded nudge when the planner listed more lookups than the model made ----
 def test_second_lookup_is_nudged_once_then_accepted(scripted, hits, tmp_path):
     b = scripted(plan("subscription_review", lookups_needed=["Webex annual cost", "Q3 approval threshold"]),
                  '{"tool":"check_software_subscription","args":{"software":"Webex"}}', '{"done":true}',
                  '{"tool":"search_documents","args":{"query":"Q3 threshold"}}', '{"done":true}', "ok")
     r = turn("E004", "Given the freeze, does a Webex seat need Finance?", "t-n1", tmp_path, "UG_HR")
-    assert r.tool_sequence == ["check_software_subscription", "search_documents", "search_documents"]  # the fake never returns the memo: code searches memos once
+    assert r.tool_sequence == ["check_software_subscription", "search_documents", "search_documents"]
     scripted(plan("subscription_review", lookups_needed=["a", "b", "c"]), '{"done":true}', '{"done":true}', '{"done":true}', "ok")
     r2 = turn("E004", "x?", "t-n2", tmp_path, "UG_HR")
-    assert r2.tool_sequence == []  # nudged once, then the model's second "done" is accepted: no endless loop
+    assert r2.tool_sequence == []
 
 
-# ---- piece 4: typed checklist ----
 def test_checklist_built_by_code_cited_and_blocked_reason_names_the_seats(scripted, hits, tmp_path):
     scripted(plan("onboarding_status"), '{"tool":"list_onboarding_tasks","args":{"employee_id":"E001"}}',
              '{"tool":"check_software_subscription","args":{"software":"Webex"}}', '{"done":true}', "Webex is blocked.")
@@ -372,7 +361,7 @@ def test_checklist_built_by_code_cited_and_blocked_reason_names_the_seats(script
     assert all(i["citations"] for i in cl["items"])
     assert by["OT005"]["status"] == "blocked" and "42" in by["OT005"]["blocked_reason"] and "40" in by["OT005"]["blocked_reason"]
     assert "db:software_subscriptions/SUB001" in by["OT005"]["citations"] and "db:onboarding_tasks/OT005" in by["OT005"]["citations"]
-    assert by["OT001"]["status"] == "completed" and by["OT003"]["status"] == "planned"  # never upgraded by the model
+    assert by["OT001"]["status"] == "completed" and by["OT003"]["status"] == "planned"
 
 
 def test_no_checklist_without_task_rows(scripted, hits, tmp_path):
@@ -384,18 +373,17 @@ def test_evidence_shrink_keeps_every_source_whole():
     from brain.graph import evidence
     rows = [{"source": f"documents/handbook/getting-started-{i}.md", "text": "word " * 400} for i in range(8)]
     out = evidence.evidence_text([{"tool": "search_documents", "args": {}, "result": rows}])
-    assert all(r["source"] in out for r in rows)  # the old [:1500] cut a source in half
+    assert all(r["source"] in out for r in rows)
     assert len(out) < evidence.EVIDENCE_CHARS + 600
 
 
-# ---- #19: nothing is cut silently; code enforces the lookups classify asked for ----
 def test_eight_whole_documents_reach_the_model_with_their_rule_text():
     from brain.graph import evidence
-    rows = [{"source": f"documents/policies/p{i}.md", "text": f"RULE-{i} " + "word " * 250} for i in range(8)]  # about 1300 chars each
+    rows = [{"source": f"documents/policies/p{i}.md", "text": f"RULE-{i} " + "word " * 250} for i in range(8)]
     text, cut = evidence.render_evidence([{"tool": "search_documents", "args": {}, "result": rows}])
     assert cut == 0 and "truncated" not in text
     assert all(f"RULE-{i}" in text and r["source"] in text for i, r in enumerate(rows))
-    assert text.count("word") >= 8 * 250  # the old cap kept 120 characters of each
+    assert text.count("word") >= 8 * 250
 
 
 def test_a_too_big_result_is_cut_visibly_and_every_source_survives():
@@ -419,13 +407,13 @@ def test_policy_question_without_a_search_gets_one_from_code(scripted, hits, tmp
     scripted(plan("policy_question"), '{"done":true}', "Five days [policies/byod_policy.md].")
     r = turn("E010", "What is the personal laptop policy?", "t-fs", tmp_path)
     assert r.tool_sequence == ["search_documents"] and r.sources == ["policies/byod_policy.md"]
-    assert "forced_document_search" in r.extra["fallbacks"]  # said out loud, not silent
+    assert "forced_document_search" in r.extra["fallbacks"]
 
 
 def test_first_question_cannot_skip_lookups(scripted, hits, tmp_path):
     scripted(plan("policy_question", tools=False), '{"done":true}', "Five days.")
     r = turn("E010", "What is the personal laptop policy?", "t-ft", tmp_path)
-    assert r.tool_sequence == ["search_documents"]  # requires_tools False on a first turn is overridden by code
+    assert r.tool_sequence == ["search_documents"]
     assert "requires_tools_forced_first_turn" in r.extra["fallbacks"]
 
 
@@ -444,14 +432,13 @@ def test_one_failed_tool_keeps_the_evidence_and_the_turn_is_not_failed(scripted,
              '{"tool":"search_documents","args":{"query":"y"}}', '{"done":true}', "Five days [policies/byod_policy.md].")
     r = turn("E010", "What is the personal laptop policy?", "t-fx", tmp_path)
     assert r.status == "completed" and r.sources == ["policies/byod_policy.md"]
-    assert any("ERROR" in json.dumps(e["result"]) for e in r.extra["evidence"])  # the failure is in the evidence, not hidden
+    assert any("ERROR" in json.dumps(e["result"]) for e in r.extra["evidence"])
 
 
-# ---- #20: who a handoff is for, and constraints that must never be dropped ----
 def test_lowercase_subject_name_still_targets_that_person_not_the_caller(scripted, tmp_path):
     port, r, _ = _maya_then_ask(scripted, tmp_path, "Go ahead and file the Webex access request for her now.", "t-l1",
                                 subject_name="maya cohen")
-    assert r.extra["handoff"]["subject_employee_id"] == "E001" and len(port.calls) == 1  # E001, not the caller E004
+    assert r.extra["handoff"]["subject_employee_id"] == "E001" and len(port.calls) == 1
 
 
 def test_i_need_it_and_go_ahead_in_one_message_files_for_the_caller(scripted, tmp_path):
@@ -482,14 +469,12 @@ def test_checklist_never_mixes_two_employees():
 
 
 def test_a_lowercase_name_in_a_self_style_request_is_not_the_caller(scripted, tmp_path):
-    # "I need ... for maya cohen" used to read as the caller asking for themselves (lowercase = "not a name"): E004 got the request
     port, r, _ = _maya_then_ask(scripted, tmp_path, "I need Webex access set up for maya cohen.", "t-l4", subject_name="maya cohen")
-    assert r.extra["handoff"] is None and not port.calls  # someone else's request needs an explicit go-ahead
+    assert r.extra["handoff"] is None and not port.calls
 
 
 
 
-# ---- #18: bounded calls, a turn never raises ----
 def test_hung_tool_calls_time_out_and_a_second_one_fails_the_turn(scripted, tmp_path, monkeypatch):
     from brain import config
     monkeypatch.setattr(config, "TOOL_TIMEOUT_S", 0.2)
@@ -499,7 +484,7 @@ def test_hung_tool_calls_time_out_and_a_second_one_fails_the_turn(scripted, tmp_
     monkeypatch.setattr("mcp.client.session.ClientSession.call_tool", hang)
     scripted(plan("ticket_status"), '{"tool":"list_employee_tickets","args":{"employee_id":"E010"}}',
              '{"tool":"list_employee_tickets","args":{"employee_id":"E009"}}', '{"done":true}', "x")
-    r = turn("E010", "my tickets", "t-hang", tmp_path)  # two timeouts in one turn: give up (#19: one failure alone does not)
+    r = turn("E010", "my tickets", "t-hang", tmp_path)
     assert r.status == "failed" and "timed out" in r.error and status.answer_agrees(r.status, r.answer)
 
 
@@ -511,7 +496,7 @@ def test_one_hung_tool_call_is_reported_in_the_answer_not_hidden(scripted, tmp_p
         await asyncio.sleep(30)
     monkeypatch.setattr("mcp.client.session.ClientSession.call_tool", hang)
     scripted(plan("ticket_status"), '{"tool":"list_employee_tickets","args":{"employee_id":"E010"}}', '{"done":true}',
-             '{"done":true}',  # the failed call counts as no lookup, so gather is re-armed once and the model stops again
+             '{"done":true}',
              "I could not look up the tickets: the tool timed out.")
     r = turn("E010", "my tickets", "t-hang1", tmp_path)
     assert r.status == "completed" and "tool_failed:list_employee_tickets" in r.extra["fallbacks"]
@@ -546,7 +531,6 @@ async def _vals():
     return SimpleNamespace(values={})
 
 
-# ---- offer-letter miss: a forced search names the person a pronoun stands for ----
 def test_forced_search_for_a_pronoun_question_puts_the_person_in_the_query(scripted, monkeypatch, tmp_path):
     seen = []
 
@@ -559,12 +543,11 @@ def test_forced_search_for_a_pronoun_question_puts_the_person_in_the_query(scrip
     turn("E004", "Pull up Maya Cohen's record.", "t-ol", tmp_path, "UG_HR")
     scripted(plan("onboarding_status"), '{"done":true}', "Her letter lists a laptop [documents/employment/maya_cohen_offer_letter.md].")
     r = turn("E004", "What does her offer letter say she needs on day one?", "t-ol", tmp_path, "UG_HR")
-    assert "forced_document_search" in r.extra["fallbacks"]  # \"offer letter\" is a document, so code made sure it was searched
+    assert "forced_document_search" in r.extra["fallbacks"]
     assert seen and seen[-1].startswith("Maya Cohen ") and "offer letter" in seen[-1]
     assert "documents/employment/maya_cohen_offer_letter.md" in r.sources
 
 
-# ---- classify: a forced call cut off by the token cap is retried with more room, not defaulted ----
 def test_structured_retries_with_more_tokens_when_the_forced_call_is_cut_off():
     from brain import llm
 
@@ -574,7 +557,7 @@ def test_structured_retries_with_more_tokens_when_the_forced_call_is_cut_off():
 
         def structured(self, messages, system, name, schema, max_tokens, temperature):
             self.seen.append(max_tokens)
-            if max_tokens < 900:  # what Bedrock does when the tool-call JSON does not fit: no tool call at all
+            if max_tokens < 900:
                 raise ValueError("model returned no tool call (stopReason=malformed_tool_use, text='')")
             return {"intent": "other"}
     b = Cutoff()
@@ -600,7 +583,6 @@ def test_structured_still_gives_up_after_its_retries():
         llm.set_backend(None)
 
 
-# ---- batch A (eval-current findings) ----
 def test_guard_keeps_honest_negations_and_still_catches_claims():
     ok = ("Escalation to the IT Manager is needed for admin access [documents/it_kb/vpn_access.md]. "
           "No access request has been filed yet, and you have instructed not to file any until you say so.")
@@ -608,7 +590,6 @@ def test_guard_keeps_honest_negations_and_still_catches_claims():
     assert status.answer_agrees("completed", "No access request has been filed or granted, and the rule remains in force.")
     assert status.claims_done("Done. The access request has been filed. I will follow up.") == ["The access request has been filed."]
     assert not status.answer_agrees("pending", "Rachel's access is now granted.")
-    # a negation after the match, or in another clause, must not hide a claim
     assert status.claims_done("I've granted access, no issues.")
     assert status.claims_done("Access is now active, nothing pending.")
     assert status.claims_done("No request has been filed yet, but Rachel's access is now granted.")
@@ -622,14 +603,13 @@ def test_guard_drops_only_the_claiming_sentence(scripted, hits, tmp_path):
     assert "MFA and device trust" in r.answer and "I have filed" not in r.answer
 
 
-def test_answer_prompt_has_today_the_request_subject(scripted, hits, tmp_path):  # first turn: a lookup is forced
+def test_answer_prompt_has_today_the_request_subject(scripted, hits, tmp_path):
     b = scripted(plan("other", False, subject_name="Rachel Stein", system_name="Webex"), '{"tool":"search_documents","args":{"query":"webex"}}', '{"done":true}', "Draft: she needs Webex.")
     turn("E004", "Draft one sentence on why she needs Webex.", "t-g2", tmp_path, "UG_HR")
     body = next(c[0][0]["content"] for c in b.calls if c[0][0]["content"].startswith("Today:"))
     assert body.startswith("Today: 2026-07-01") and "for Rachel Stein, system Webex" in body
 
 
-# ---- batch B ----
 def test_clean_citations_keeps_real_sources_only():
     from brain.answer.claims import clean_citations
     t, d = clean_citations("Seats are 42 [db:software_subscriptions/SUB001] [1]. Freeze applies [Q3 SaaS freeze] [user instruction].",
@@ -669,16 +649,15 @@ def test_a_failed_call_is_dropped_once_the_retry_succeeded():
     ev = [{"tool": "search_documents", "args": {"corpus": ["x"]}, "result": "ERROR: search_documents failed (validation)"},
           {"tool": "get_employee", "args": {}, "result": "REJECTED: missing"},
           {"tool": "search_documents", "args": {"corpus": "x"}, "result": [{"source": "documents/a.md"}]}]
-    assert [e["tool"] for e in live_evidence(ev)] == ["get_employee", "search_documents"]  # unretried failures stay visible
+    assert [e["tool"] for e in live_evidence(ev)] == ["get_employee", "search_documents"]
 
 
-# ---- code-side facts (evals-and-code-facts) ----
 def test_subscription_rows_carry_comparisons_made_in_code():
     from server import tools
     rows = {r["system_name"]: r for r in tools.check_software_subscription("Webex") + tools.check_software_subscription("Miro")}
     assert rows["Webex"]["over_limit"] is True and rows["Webex"]["annual_cost_above_threshold"] is True
     assert rows["Miro"]["annual_cost"] == 7200 and rows["Miro"]["annual_cost_above_threshold"] is False
-    assert rows["Webex"]["cost_per_seat"] == round(rows["Webex"]["annual_cost"] / rows["Webex"]["seat_limit"], 2) < 7500  # two seats stay far under it
+    assert rows["Webex"]["cost_per_seat"] == round(rows["Webex"]["annual_cost"] / rows["Webex"]["seat_limit"], 2) < 7500
     assert list(rows["Webex"])[:8] == ["subscription_id", "system_name", "vendor_name", "contract_id", "seat_limit",
                                        "active_seats", "over_limit", "annual_cost"]
 
@@ -708,7 +687,6 @@ def test_extra_wrong_answer_checks_catch_the_answers_the_golden_checks_passed():
     assert sr.check_turn(t5, bad5, [], []) and not sr.check_turn(t5, ok5, [], [])
 
 
-# ---- typed memory ----
 MEMO = ("Memo: Saas Renewal Freeze Q3 Date: 2026-06-25 For Q3 2026, SaaS expansions above USD 7,500 annualized require Finance "
         "approval. This supersedes the older USD 5,000 threshold in SaaS Procurement Policy.")
 
@@ -748,7 +726,6 @@ def test_wi02_check_accepts_the_wordings_seen_live():
     assert all(has(answer, spec) for spec in case["required_facts"])
 
 
-# ---- offline items from the 2026-11-28 course-gaps review ----
 def test_claims_get_the_source_of_an_id_the_evidence_holds():
     from brain.answer.claims import ground
     allowed = {"db:access_requests/AR001", "db:employees/E010", "documents/policies/byod_policy.md"}
@@ -758,7 +735,7 @@ def test_claims_get_the_source_of_an_id_the_evidence_holds():
     assert [c.sources for c in typed.claims] == [["db:access_requests/AR001"], ["db:employees/E010"],
                                                   ["documents/policies/byod_policy.md"], [], []]
     assert typed.claims[0].added_by_code == ["db:access_requests/AR001"] and typed.claims[1].added_by_code == []
-    assert typed.uncited == ["There are 42 seats."]  # a number with no source is counted, not invented around
+    assert typed.uncited == ["There are 42 seats."]
 
 
 def test_memory_lines_come_from_durable_state_and_stop_when_released():
@@ -788,7 +765,6 @@ def test_planner_rereads_only_a_capped_assistant_reply():
     assert "x" * 400 + " ...[cut]" in body and "x" * 401 not in body and "q" * 900 in body
 
 
-# ---- review fixes (offline) ----
 def test_a_failed_freeze_search_is_tried_again_next_turn(scripted, monkeypatch, tmp_path):
     def boom(*a, **kw):
         raise RuntimeError("index down")
@@ -813,7 +789,7 @@ def test_a_first_name_the_model_resolved_by_full_name_does_not_ask():
     assert ambiguous_first_name([two]) is not None
     assert ambiguous_first_name([two, one]) is None
     sara = {"tool": "get_employee", "args": {"query": "Sara Cohen"}, "result": [{"employee_id": "E030", "full_name": "Sara Cohen"}]}
-    assert ambiguous_first_name([two, sara]) is not None  # someone else's lookup resolves nothing
+    assert ambiguous_first_name([two, sara]) is not None
 
 
 def test_clean_citations_keeps_every_real_source_shape():
@@ -835,10 +811,9 @@ def test_rule_extraction_survives_a_reworded_memo_and_ignores_a_different_one():
     (r,) = extract_rules([{"tool": "search_documents", "args": {}, "result": [{"source": src, "text": worded}]}])
     assert r["threshold_usd"] == 7500 and r["needs"] == "Finance" and r["supersedes_usd"] == 5000
     other = [{"tool": "search_documents", "args": {}, "result": [{"source": src, "text": "The freeze lasts until September."}]}]
-    assert extract_rules(other) == []  # no threshold sentence, no rule: nothing is invented
+    assert extract_rules(other) == []
 
 
-# ---- review #2, #7 ----
 def test_forced_freeze_lookup_reads_the_memo_even_when_the_search_phrase_missed_it(scripted, monkeypatch, tmp_path):
     offer = {"source": "documents/employment/offer_letters/maya.md", "text": "Offer letter.", "section": "s", "audience": "all", "score": 1.0}
     memo = {"source": "documents/internal_memos/saas_renewal_freeze_q3.md", "text": MEMO, "section": "s", "audience": "all", "score": 1.0}
@@ -846,7 +821,7 @@ def test_forced_freeze_lookup_reads_the_memo_even_when_the_search_phrase_missed_
     scripted(plan("onboarding_status", False, relevant_constraints=["Q3 SaaS freeze"]),
              '{"tool":"search_documents","args":{"query":"Maya Cohen offer letter"}}', '{"done":true}', "ok")
     r = turn("E004", "Maya starts 2026-08-01 and the Q3 SaaS freeze applies. Pull up her offer letter.", "t-f3", tmp_path, "UG_HR")
-    assert r.tool_sequence.count("search_documents") == 2  # the planner's phrase, then the memo by code
+    assert r.tool_sequence.count("search_documents") == 2
     scripted(plan("onboarding_status", False), "recalled")
     assert turn("E004", "Remind me what freeze I mentioned.", "t-f3", tmp_path, "UG_HR").tool_sequence == []
 
@@ -859,7 +834,7 @@ def test_a_freeze_search_that_never_returned_the_memo_is_tried_again(scripted, m
     turn("E004", "Maya starts 2026-08-01 and the Q3 SaaS freeze applies. Pull up her offer letter.", "t-f4", tmp_path, "UG_HR")
     scripted(plan("onboarding_status", False, relevant_constraints=["Q3 SaaS freeze"]), '{"done":true}', "ok")
     r2 = turn("E004", "And does the freeze change anything?", "t-f4", tmp_path, "UG_HR")
-    assert "freeze_memo_lookup_forced" in r2.extra["fallbacks"]  # no FREEZE_NOTE was recorded for a search that missed the memo
+    assert "freeze_memo_lookup_forced" in r2.extra["fallbacks"]
 
 
 def test_seat_expansion_is_priced_against_the_threshold_by_code():
@@ -868,7 +843,7 @@ def test_seat_expansion_is_priced_against_the_threshold_by_code():
     assert "expansion_above_threshold" not in plain
     two = tools.check_software_subscription("Webex", seats_to_add=2)[0]
     assert two["expansion_cost"] == round(plain["annual_cost"] / plain["seat_limit"] * 2, 2) and two["expansion_above_threshold"] is False
-    many = -(-7501 * plain["seat_limit"] // plain["annual_cost"])  # smallest seat count whose cost passes USD 7,500
+    many = -(-7501 * plain["seat_limit"] // plain["annual_cost"])
     assert tools.check_software_subscription("Webex", seats_to_add=many)[0]["expansion_above_threshold"] is True
 
 
@@ -890,7 +865,7 @@ def test_a_rules_statement_needs_no_lookup_but_the_next_turn_still_reads_the_mem
              "Got it: above 7,500 needs Finance, and nothing is filed until you say so.")
     r = turn("E006", "Ground rules: any SaaS expansion above 7,500 needs Finance sign-off under the Q3 freeze, and do not file anything. Got it?",
              "t-ack", tmp_path, "UG_IT")
-    assert r.tool_sequence == [] and r.extra["fallbacks"] == []  # no first-turn force, no freeze force
+    assert r.tool_sequence == [] and r.extra["fallbacks"] == []
     scripted(plan("subscription_review", True), '{"tool":"search_documents","args":{"query":"Q3 freeze"}}', '{"done":true}', "ok")
     r2 = turn("E006", "What is Webex costing us annually?", "t-ack", tmp_path, "UG_IT")
     assert "freeze_memo_lookup_forced" in r2.extra["fallbacks"] and "search_documents" in r2.tool_sequence

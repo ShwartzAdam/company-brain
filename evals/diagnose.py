@@ -11,7 +11,7 @@ cases += [(x["case_id"], x["input"], [s for s in x["expected_sources"] if s.ends
 for cid, q, exp in cases:
     hits = retrieval.search(q, "E018", k=50, os_client=c)
     order = []
-    for h in hits:  # first rank per document
+    for h in hits:
         if h["source"] not in order:
             order.append(h["source"])
     miss = []

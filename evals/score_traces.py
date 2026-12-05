@@ -85,7 +85,7 @@ def main():
 
 
 def selftest():
-    class Obs:  # one good observation set, no network
+    class Obs:
         data = [{"id": "r", "name": "agent.turn", "start_time": "1", "parent_observation_id": None, "type": "AGENT",
                  "output": "ok", "metadata": {k: "x" for k in tc.ROOT_KEYS} | {"status": "completed", "request_id": "q"}}]
 
@@ -108,7 +108,7 @@ def selftest():
     Obs.data = []
     lf.sent.clear()
     r = score_run(lf, "t2", None, {}, tries=1, wait=0)
-    assert r["verdict"] == "INVALID" and not lf.sent  # unreadable: nothing published, never a zero
+    assert r["verdict"] == "INVALID" and not lf.sent
     print("score_traces selftest ok")
 
 

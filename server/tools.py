@@ -5,15 +5,12 @@ import difflib
 
 from brain import config
 
-# (request_id, trace_id) of the client call being served: set by the MCP server wrapper, stored on every write
 
 from brain.webex import gate
 
 from server import db, people, retrieval
-# so a database row can be followed back to the trace that caused it. Empty when called directly (tests).
 REQUEST: contextvars.ContextVar = contextvars.ContextVar("request", default=("", ""))
 
-# ---------- reads ----------
 
 def _cite(rows: list[dict], table: str, key: str) -> list[dict]:
     """Every database row carries the source an answer can cite, like a document path: db:<table>/<id>."""
@@ -27,7 +24,7 @@ CORPORA = ("contracts", "employment", "handbook", "internal_memos", "it_kb", "ma
 
 def search_documents(query: str, caller_id: str, corpus: str | None = None, k: int = config.SEARCH_K) -> list[dict]:
     """Search company documents. Optional corpus (leave empty unless sure): contracts, employment, handbook, internal_memos, it_kb, manager_playbook, policies."""
-    if corpus not in CORPORA:  # a made-up corpus name must not silently return nothing; the audience filter still applies
+    if corpus not in CORPORA:
         corpus = None
     return retrieval.search(query, caller_id, k=k, corpus=corpus)
 
@@ -38,7 +35,7 @@ def get_employee(query: str) -> list[dict]:
             "employment_type, status, user_group_id")
     out = db.rows(f"SELECT {cols} FROM employees WHERE employee_id = ? OR lower(email) = lower(?) "
                   "OR lower(full_name) LIKE lower(?) ORDER BY full_name", (query, query, f"%{query}%"))
-    if not out:  # 'rrachel stein': no exact hit, so accept ONLY a close full-name match (never a first-name guess)
+    if not out:
         allp = db.rows(f"SELECT {cols} FROM employees ORDER BY full_name")
         close = difflib.get_close_matches(query.lower().strip(), [e["full_name"].lower() for e in allp], n=2, cutoff=0.85)
         out = [e for e in allp if e["full_name"].lower() in close]
@@ -61,11 +58,9 @@ def check_software_subscription(software: str, seats_to_add: int | None = None) 
         "ORDER BY sys.system_name", (like, like))
     order = ["subscription_id", "system_name", "vendor_name", "contract_id", "seat_limit", "active_seats", "over_limit",
              "annual_cost", "annual_cost_above_threshold", "cost_per_seat", "seats_available", "status", "renewal_date"] + (["seats_to_add", "expansion_cost", "expansion_above_threshold"] if seats_to_add else [])
-    for s in out:  # comparisons are made here, in code; the model is handed the answer (short rows: facts keep 240 characters)
+    for s in out:
         s["seats_available"] = s["seat_limit"] - s["active_seats"]
         s["over_limit"] = s["active_seats"] > s["seat_limit"]
-        # the WHOLE contract cost against the threshold (a question about what a subscription costs). The memo applies the threshold
-        # to an expansion's increase, so adding seats is priced here as cost_per_seat x seats_to_add (KNOWN-TRAPS B2).
         # ponytail: per-seat price is annual_cost / seat_limit; use the contract's unit price if the data ever carries one.
         s["annual_cost_above_threshold"] = (s["annual_cost"] or 0) > config.Q3_APPROVAL_THRESHOLD
         s["cost_per_seat"] = round((s["annual_cost"] or 0) / s["seat_limit"], 2) if s["seat_limit"] else None
@@ -140,7 +135,6 @@ def seat_assignment_status(system: str) -> list[dict]:
                      "onboarding_tasks", "task_id")
     return out
 
-# ---------- writes ----------
 
 def release_write(kind: str, key: str, as_of: str, fn) -> dict:
     """The single write-release function. `fn(conn)` runs inside one transaction and returns
@@ -208,7 +202,7 @@ def create_access_request(caller_id: str, employee_id: str, system: str, justifi
         ex = c.execute("SELECT request_id, status FROM access_requests WHERE employee_id = ? AND system_id = ? "
                        "AND status NOT IN ('rejected','denied','cancelled') ORDER BY request_id LIMIT 1",
                        (employee_id, sid)).fetchone()
-        if ex:  # reuse AR001 etc.: never a second request
+        if ex:
             return ex["request_id"], {"status": ex["status"], "reused": True}
         rid = _next_id(c, "access_requests", "request_id", "AR")
         c.execute("INSERT INTO access_requests (request_id, employee_id, system_id, access_level, "
@@ -235,7 +229,7 @@ def create_ticket(caller_id: str, employee_id: str, category: str, subcategory: 
         ex = c.execute("SELECT ticket_id, status FROM tickets WHERE employee_id = ? AND related_system_id IS ? "
                        "AND category = ? AND status NOT IN ('closed','resolved') ORDER BY ticket_id LIMIT 1",
                        (employee_id, sid, category)).fetchone()
-        if ex:  # reuse T001 etc.
+        if ex:
             return ex["ticket_id"], {"status": ex["status"], "reused": True}
         tid = _next_id(c, "tickets", "ticket_id", "T")
         c.execute("INSERT INTO tickets (ticket_id, employee_id, category, subcategory, priority, status, subject, "

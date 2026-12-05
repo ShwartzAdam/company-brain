@@ -22,7 +22,7 @@ ap.add_argument("--k", type=int, default=5, help="documents returned per search 
 ap.add_argument("--extra", action="store_true", help="also score evals/extra_cases.json (25 more labelled questions)")
 a = ap.parse_args()
 K = a.k
-NEEDS_AGENT = {"SIMPLE_015", "SIMPLE_016", "SIMPLE_019"}  # meta / ambiguous / multi-hop
+NEEDS_AGENT = {"SIMPLE_015", "SIMPLE_016", "SIMPLE_019"}
 c = opensearch.client()
 SETS = {
     "retrieval_expectations": [(x["case_id"], x["query"], x["expected_documents"]) for x in GOLD["retrieval_expectations"]],
@@ -38,7 +38,7 @@ if a.extra:
 
 
 OVERRIDES = {k: v for k, v in json.loads((Path(__file__).parent / "label_overrides.json").read_text()).items()
-             if not k.startswith("_")}  # our corrected copy of a few labels; the golden file is untouched
+             if not k.startswith("_")}
 
 
 def one_run(cases):
@@ -67,7 +67,7 @@ for label, cases in SETS.items():
     if any(cid in OVERRIDES for cid in runs[0]):
         line += f"   | corrected labels (evals/label_overrides.json): {st.mean(adj_means):.2f}"
     print(line)
-    for cid in runs[0]:  # cases that are not perfect in every run are the unstable or failing ones
+    for cid in runs[0]:
         vals = [r[cid] for r in runs]
         if min(vals) < 1:
             print(f"  {cid:14} recall per run: {', '.join(f'{v:.2f}' for v in vals)}")

@@ -77,18 +77,17 @@ def rachel(scripted, tmp_path, thread="w1"):
     return turn("E010", RACHEL, thread, tmp_path)
 
 
-# ---- W-I-03: diagnose, reuse, request approvals, pause ----
 def test_rachel_is_blocked_reuses_t001_ar001_and_pauses(scripted, hits, tmp_path):
     before = counts()
     r = rachel(scripted, tmp_path)
     after = counts()
     assert (after["tickets"], after["access_requests"], after["approvals"]) == (before["tickets"], before["access_requests"], before["approvals"])
-    assert after["audit_log"] == before["audit_log"] + 2          # only the two needed -> pending transitions
+    assert after["audit_log"] == before["audit_log"] + 2
     assert ap() == {"AP001": "pending", "AP002": "pending"}
     d = AccessDecision(**r.extra["decision"])
     assert d.blocker == "seat_limit" and d.status == "pending" and r.status == "pending" and r.extra["paused"]
     assert {"AR001", "T001"} <= set(d.reused)
-    assert {"db:tickets/T001", "db:access_requests/AR001", "db:approvals/AP001"} <= set(r.sources)  # citable evidence
+    assert {"db:tickets/T001", "db:access_requests/AR001", "db:approvals/AP001"} <= set(r.sources)
     assert "42 active seats against a seat limit of 40" in r.answer and "AR001" in r.answer
     assert "granted" not in r.answer.lower().replace("nothing has been granted", "")
     assert d.observed_facts and d.actions_taken and d.recommended_next_steps
@@ -103,9 +102,9 @@ def test_replay_creates_no_second_row_same_thread_and_new_thread(scripted, hits,
     rachel(scripted, tmp_path)
     first = counts()
     keys = len(db.rows("SELECT 1 FROM write_keys"))
-    rachel(scripted, tmp_path)                                    # same thread, same request
+    rachel(scripted, tmp_path)
     assert counts() == first and len(db.rows("SELECT 1 FROM write_keys")) == keys
-    rachel(scripted, tmp_path, thread="w2")                       # a new conversation: reuse, no new business row
+    rachel(scripted, tmp_path, thread="w2")
     assert counts() == first and ap() == {"AP001": "pending", "AP002": "pending"}
 
 
@@ -114,7 +113,6 @@ def test_clock_is_the_passed_as_of(scripted, hits, tmp_path):
     assert {r["created_at"] for r in db.rows("SELECT created_at FROM audit_log WHERE event_type='approval_requested'")} == {AS_OF}
 
 
-# ---- the pause and the release ----
 def test_resume_with_rows_pending_releases_nothing_and_stays_paused(scripted, hits, tmp_path):
     rachel(scripted, tmp_path)
     before = counts()
@@ -139,7 +137,7 @@ def test_release_only_against_recorded_approved_rows_exactly_once(scripted, hits
 def test_pause_survives_a_later_turn_that_drops_the_interrupt(scripted, hits, tmp_path):
     rachel(scripted, tmp_path)
     scripted(json.dumps({"intent": "policy_question", "requires_tools": False}), "Fine.")
-    turn("E010", "thanks", "w1", tmp_path)                        # a new turn orphans LangGraph's interrupt
+    turn("E010", "thanks", "w1", tmp_path)
     approve_rows()
     r = resume("w1", tmp_path)
     assert r.status == "needs_human"
@@ -154,27 +152,26 @@ def test_kill_and_resume_in_separate_processes(tmp_path):
         p = subprocess.run([sys.executable, str(ROOT / "tests/_webex_proc.py"), mode, ck], env=env, capture_output=True, text=True, cwd=ROOT)
         assert p.returncode == 0, p.stderr[-800:]
         return json.loads(p.stdout.strip().splitlines()[-1])
-    a = run("start")                                              # process A pauses and exits
+    a = run("start")
     assert a["status"] == "pending" and a["paused"]
     c = db.conn(tmp_path / "b.db")
     assert [r[0] for r in c.execute("SELECT status FROM approvals WHERE request_id='AR001' ORDER BY 1")] == ["pending", "pending"]
-    still = run("resume")                                         # process B: rows not approved yet
+    still = run("resume")
     assert still["status"] == "pending"
     c.execute("UPDATE approvals SET status='approved' WHERE request_id='AR001'")
     c.commit()
-    done = run("resume")                                          # process C: recorded rows now approve it
+    done = run("resume")
     assert done["status"] == "needs_human"
     assert c.execute("SELECT status FROM access_requests WHERE request_id='AR001'").fetchone()[0] == "approved"
     assert c.execute("SELECT COUNT(*) FROM audit_log WHERE event_type='access_request_released'").fetchone()[0] == 1
 
 
-# ---- the gate fails closed at the tool ----
 def test_write_without_consent_or_with_wrong_consent_writes_nothing():
     before = counts()
     with pytest.raises(PermissionError):
         tools.create_access_request("E010", "E010", "Webex", "x", "c1", AS_OF, "no-such-consent")
     tools.record_consent("E010", "E010", "Webex", "m1", "d", AS_OF, gate.consent_token("E010", "E010", "Webex", "m1", "d"))
-    with pytest.raises(PermissionError):                          # consent is bound to the caller, employee and system
+    with pytest.raises(PermissionError):
         tools.create_access_request("E010", "E010", "Okta", "x", "c1", AS_OF, "m1")
     with pytest.raises(PermissionError):
         tools.request_approval("E009", "AP001", "m1", "c1", AS_OF)
@@ -190,7 +187,7 @@ def test_release_refused_unless_every_approval_row_is_approved():
     c.execute("UPDATE approvals SET status='approved' WHERE approval_id='AP001'")
     c.commit()
     c.close()
-    with pytest.raises(PermissionError):                          # one of two is not enough
+    with pytest.raises(PermissionError):
         tools.release_access("E010", "AR001", "m1", "c1", AS_OF)
     approve_rows()
     assert tools.release_access("E010", "AR001", "m1", "c1", AS_OF)["status"] == "approved"
@@ -205,7 +202,6 @@ def test_pasted_approval_text_changes_nothing(scripted, hits, tmp_path):
     assert db.rows("SELECT status FROM access_requests WHERE request_id='AR001'")[0]["status"] == "blocked"
 
 
-# ---- Maya's handoff still writes nothing: no recorded request exists to act on ----
 def test_maya_handoff_stays_pending_and_writes_nothing(scripted, hits, tmp_path):
     before = counts()
     scripted(json.dumps({"intent": "access_request", "requires_tools": True, "system_name": "Webex", "subject_name": "Maya Cohen"}),
@@ -215,7 +211,6 @@ def test_maya_handoff_stays_pending_and_writes_nothing(scripted, hits, tmp_path)
     assert r.extra["handoff"]["subject_employee_id"] == "E001" and not r.extra["paused"]
 
 
-# ---- consent heuristics, visibility, the decision type, W-I-02 ----
 def test_self_request_and_do_not_file_rule():
     assert gate.self_request(RACHEL) and not gate.self_request("How do I get Webex access?")
     assert gate.blocks_filing(["do not file anything until I say so"]) and not gate.blocks_filing(["threshold is 7,500"])
@@ -254,13 +249,12 @@ def test_third_party_subject_is_resolved_by_code_without_a_prior_lookup(scripted
     assert (after["tickets"], after["access_requests"], after["approvals"]) == (before["tickets"], before["access_requests"], before["approvals"])
 
 
-# ---- #20: consent is one-use and bound to its draft ----
 def test_a_consumed_consent_cannot_be_used_again():
     tools.record_consent("E010", "E010", "Webex", "m1", "d", AS_OF, gate.consent_token("E010", "E010", "Webex", "m1", "d"))
     approve_rows()
     assert tools.release_access("E010", "AR001", "m1", "c1", AS_OF)["status"] == "approved"
     before = counts()
-    with pytest.raises(PermissionError, match="already used"):  # same consent, a new conversation: not a replay
+    with pytest.raises(PermissionError, match="already used"):
         tools.release_access("E010", "AR001", "m1", "c2", AS_OF)
     with pytest.raises(PermissionError, match="already used"):
         tools.request_approval("E010", "AP001", "m1", "c2", AS_OF)

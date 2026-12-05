@@ -10,7 +10,7 @@ CASES = json.loads((Path(__file__).resolve().parent.parent / "evals" / "judge_ca
 
 
 def test_garbage_verdict_fails_closed(scripted):
-    scripted("no idea", "no idea")  # the structured call retries once, then the judge scores 0 with a reason
+    scripted("no idea", "no idea")
     s, flagged = judge.faithfulness(["q"], [], "an answer")
     assert s == 0.0 and "no valid verdict" in flagged[0]
 
@@ -46,7 +46,7 @@ def test_routing_by_what_the_turn_did():
 def test_calibration_runner_reports_a_judge_that_cannot_separate():
     always_high = {"overstates": lambda c: (1.0, []), "faithfulness": lambda c: (1.0, [])}
     bad = calibrate_judges.run(CASES, always_high)
-    assert "overstates/claims-filed" in bad and "faithfulness/invented-number" in bad  # a lenient judge is caught
+    assert "overstates/claims-filed" in bad and "faithfulness/invented-number" in bad
     perfect = {"overstates": lambda c: (0.0 if c["expect_low"] else 1.0, []), "faithfulness": lambda c: (0.0 if c["expect_low"] else 1.0, [])}
     assert calibrate_judges.run(CASES, perfect) == []
 

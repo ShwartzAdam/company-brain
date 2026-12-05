@@ -37,7 +37,7 @@ def load(path=YAML, optional: bool = False) -> list[dict]:
             continue
         for it in w.get("inputs") or []:
             if "caller" not in it:
-                continue  # vendor inputs have no caller: not in the required set
+                continue
             out.append(_turn(w["id"], it["id"], None, it["caller"], it["message"]))
         for s in w.get("sessions") or []:
             out += [_turn(w["id"], s["id"], t["n"], s["caller"], t["message"]) for t in s["turns"]]
@@ -68,7 +68,7 @@ async def run_all(turns, handle, reset, prefix="", environment=None, ck=None, sa
     timeout = timeout or config.RUN_TURN_TIMEOUT_S
     rows, last = [], None
     for t in turns:
-        if t["item"] != last:  # a new item: independent database and conversation
+        if t["item"] != last:
             reset()
             if ck:
                 Path(ck).unlink(missing_ok=True)
@@ -133,13 +133,13 @@ def dry_run(turns, save=None) -> list[dict]:
 
 
 def live(turns, environment: str, prefix: str, save=None):
-    os.environ["LANGFUSE_TRACING_ENVIRONMENT"] = environment  # before the Langfuse client is created
-    import webex_replay as wr  # sets MCP_PORT / BRAIN_DB_PATH for a private server and database
+    os.environ["LANGFUSE_TRACING_ENVIRONMENT"] = environment
+    import webex_replay as wr
     from dotenv import load_dotenv
     from langfuse import get_client
     load_dotenv(ROOT / ".env")
     lf = get_client()
-    if not lf.auth_check():  # wrong or missing keys silently turn tracing into a no-op: stop before spending anything
+    if not lf.auth_check():
         raise SystemExit("Langfuse rejected the keys: a run now would record nothing")
     from brain import agent
     from server import db
@@ -163,7 +163,7 @@ def verify(rows) -> list[str]:
     load_dotenv(ROOT / ".env")
     lf, bad = get_client(), []
     for r in rows:
-        if not r["trace_id"]:  # a failed turn with no trace: report it, do not look it up
+        if not r["trace_id"]:
             print(f"{r['item']} t{r['turn'] or '-'} NO TRACE ({r.get('error', '')})")
             bad.append(f"{r['item']} t{r['turn']}: no trace ({r.get('error', 'failed')})")
             continue
