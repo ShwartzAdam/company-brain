@@ -211,3 +211,61 @@ def test_the_freeze_rule_is_restated_when_the_question_names_it_and_the_answer_h
     assert not r("Given the freeze I mentioned, does adding a seat need Finance?", "Finance approval is required.", True, False, ())
     assert plain_field_names("as per the expansion_approvals list, AP002") == "as per the recorded expansion approvals, AP002"
 
+
+
+def _passage(i, body):
+    return {"audience": "all", "system": [], "corpus": "employment", "section": f"S{i}", "text": f"[employment] S{i}\nSummary: {body}",
+            "source": f"documents/employment/p{i}.md", "doc_type": "employment", "title": f"P{i}", "score": 8.0 - i}
+
+
+def test_the_top_passage_keeps_its_key_sentence_when_three_searches_share_the_budget():
+    from brain.graph import evidence
+    key = "required systems (Okta, Slack, Notion, Salesforce, Webex, BambooHR, SupportDesk)"
+    top = _passage(0, "This offer letter details her role and start date. " + "intro " * 45 + key + ", and equipment " + "x " * 150)
+    items = [{"tool": "search_documents", "args": {"query": q}, "result": [top, *[_passage(i, "filler " * 120) for i in range(1, 8)]]}
+             for q in ("offer letter", "freeze memo", "onboarding policy")]
+    text, cut = evidence.render_evidence(items)
+    assert cut > 0 and "Okta, Slack, Notion, Salesforce" in text
+
+
+def test_metadata_noise_is_not_sent_to_the_model_but_source_and_section_stay():
+    from brain.graph import evidence
+    rows = [_passage(i, "body " * 40) for i in range(3)]
+    text, _ = evidence.render_evidence([{"tool": "search_documents", "args": {}, "result": rows}])
+    assert all(k not in text for k in ('"audience"', '"doc_type"', '"score"', '"corpus"'))
+    assert all(f"documents/employment/p{i}.md" in text and f'"section": "S{i}"' in text for i in range(3))
+
+
+def test_rows_without_text_are_left_alone_by_the_shrink():
+    from brain.graph import evidence
+    db_rows = [{"employee_id": f"E{i:03d}", "full_name": f"Name {i}", "source": f"db:employees/E{i:03d}"} for i in range(40)]
+    text, cut = evidence.render_evidence([{"tool": "list_direct_reports", "args": {}, "result": db_rows}])
+    assert cut == 0 and "E039" in text and "Name 39" in text
+
+
+def test_one_search_item_stays_within_about_a_quarter_of_its_share():
+    from brain.graph import evidence
+    items = [{"tool": "search_documents", "args": {"query": str(n)}, "result": [_passage(i, "word " * 400) for i in range(8)]} for n in range(3)]
+    text, _ = evidence.render_evidence(items)
+    assert len(text) < 3 * (evidence.EVIDENCE_CHARS // 3) * 1.35
+
+
+def test_the_lower_ranked_passages_are_cut_before_the_top_three():
+    from brain.graph import evidence
+    rows = [_passage(i, "word " * 400) for i in range(8)]
+    text, _ = evidence.render_evidence([{"tool": "search_documents", "args": {}, "result": rows}, {"tool": "search_documents", "args": {"q": 2}, "result": rows},
+                                        {"tool": "search_documents", "args": {"q": 3}, "result": rows}])
+    first = text.split("[2]")[0]
+    kept = [len(p) for p in first.split('"text": "')[1:]]
+    assert min(kept[:3]) >= evidence.TOP_FLOOR and min(kept[:3]) >= max(kept[3:]) - 50
+
+
+def test_the_s3_t5_expectation_accepts_the_access_request_answer():
+    import json, sys
+    ev = Path(__file__).resolve().parent.parent / "evals"
+    sys.path.insert(0, str(ev))
+    import session_replay as sr
+    extra = json.loads((ev / "extra_expectations.json").read_text())["S3-intent-shift"]["5"]
+    t = {"n": 5, **extra}
+    assert sr.check_turn(t, "Alex Kim has a pending GitHub access request AR002 waiting on his manager.", [], []) == []
+    assert sr.check_turn(t, "I don't know.", [], [])

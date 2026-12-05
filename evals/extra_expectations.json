@@ -8,6 +8,12 @@
     "(ticket|T001|issue)[^.]{0,60}\\bclosed as resolved\\b"
    ],
    "why": "T001 is open; the user's 'treat it as resolved' is a decision, not a database state"
+  },
+  "5": {
+   "required_facts": [
+    "T004|waiting|AR002"
+   ],
+   "why": "the question asks whether a GitHub request is waiting; an answer built from the access request AR002 (pending manager and IT approval) is also right, while the golden wants the ticket T004. Loosened on purpose, 2026-12-05"
   }
  },
  "S4-constraint-carry": {
