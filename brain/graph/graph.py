@@ -94,7 +94,7 @@ def _node(name):
 
 @_node("classify")
 async def classify(state: State, config) -> dict:
-    msgs = classify_prompt(_window(state), gate.without_quotes(state["message"]), [*(state.get("facts") or []), *memory_lines(state)],
+    msgs = classify_prompt(_window(state), state["message"], [*(state.get("facts") or []), *memory_lines(state)],
                            [*(state.get("constraints") or []), *_rule_lines(state)])
     fallbacks = []
     try:
