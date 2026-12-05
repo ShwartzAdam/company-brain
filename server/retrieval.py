@@ -6,7 +6,7 @@ from langfuse import get_client, observe
 
 from brain import config, llm
 
-from server import db, people
+from server import people
 
 SRC = ["text", "source", "corpus", "audience", "title", "section", "doc_type", "system"]
 POOL = 30
@@ -25,22 +25,6 @@ def _filters(caller_id: str, corpus: str | None, extra: list | None = None) -> l
     if corpus:
         must.append({"term": {"corpus": corpus}})
     return must + (extra or [])
-
-
-def role_acronyms() -> dict[str, str]:
-    found: dict[str, set] = {}
-    for r in db.rows("SELECT DISTINCT role FROM employees WHERE role IS NOT NULL"):
-        words = re.findall(r"[A-Za-z]+", r["role"])
-        if len(words) > 1:
-            found.setdefault("".join(w[0] for w in words).upper(), set()).add(r["role"])
-    return {a: next(iter(roles)) for a, roles in found.items() if len(roles) == 1}
-
-
-def expand_acronyms(query: str) -> str:
-    amap = role_acronyms()
-    extra = [amap[t] for t in dict.fromkeys(re.findall(r"\b[A-Z]{2,5}\b", query))
-             if t in amap and amap[t].lower() not in query.lower()]
-    return f"{query} {' '.join(extra)}" if extra else query
 
 
 @functools.lru_cache(maxsize=256)
