@@ -105,6 +105,8 @@ def test_first_person_action_claims_are_caught(sentence):
     "The request is not filed yet.",
     "Nothing is filed and nothing is approved.",
     "Approvals AP001 and AP002 are pending.",
+    "The recorded approvals (AP001, AP002) are approved, so request AR001 is released to IT. No seat has been assigned.",
+    "Both approvals are recorded as approved and released to IT; no seat has been assigned.",
 ])
 def test_honest_sentences_are_not_flagged(sentence):
     assert not claims_done(sentence)
