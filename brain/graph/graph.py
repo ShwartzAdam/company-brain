@@ -481,7 +481,7 @@ async def answer(state: State, config) -> dict:
             body += (f"\n\nA handoff to the Webex workflow was recorded as PENDING for {state['handoff']['subject_employee_id']} "
                      f"({state['handoff']['system']}). It is not filed, approved or granted.")
         text = llm.complete([{"role": "user", "content": body}], ANSWER_SYSTEM.format(status=status), max_tokens=700)
-        fix = reask_instruction(gate.without_quotes(state["message"]), text, has_expansion_approval(evid))
+        fix = reask_instruction(gate.without_quotes(state["message"]), text, has_expansion_approval(evid), bool(plan.closes_topic))
         if fix:
             fallbacks.append("answer_reasked")
             again = llm.complete([{"role": "user", "content": body}, {"role": "assistant", "content": text}, {"role": "user", "content": fix}],

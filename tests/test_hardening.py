@@ -187,6 +187,11 @@ def test_reask_instruction_fires_only_on_the_three_known_bad_shapes():
     assert r("does adding a seat need Finance?", "Finance is needed because the expansion is above the USD 7,500 threshold.", True)
     assert not r("does adding a seat need Finance?", "Finance is needed because AP002 is recorded.", True)
     assert not r("does adding a seat need Finance?", "Finance is needed because the expansion is above the USD 7,500 threshold.", False)
+    assert r("does adding a seat need Finance?", "Finance is needed; the expansion cost is likely above USD 7,500 annualized.", True)
+    assert not r("does adding a seat need Finance?", "The Q3 memo requires Finance for expansions above USD 7,500; AP002 is recorded.", True)
+    assert r("treat it as resolved", "The Webex license issue for Rachel has been closed as resolved.", False, True)
+    assert not r("treat it as resolved", "I will treat it as closed here; T001 is still open.", False, True)
+    assert not r("treat it as resolved", "The Webex license issue has been closed as resolved.", False, False)
 
 
 def test_the_search_never_goes_below_the_default_chunk_count(monkeypatch):
