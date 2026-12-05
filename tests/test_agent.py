@@ -883,6 +883,13 @@ def test_seat_expansion_is_priced_against_the_threshold_by_code():
     assert tools.check_software_subscription("Webex", seats_to_add=many)[0]["expansion_above_threshold"] is True
 
 
+def test_a_seat_row_lists_the_recorded_finance_expansion_approval():
+    from server import tools
+    webex = tools.check_software_subscription("Webex")[0]
+    assert any(a.startswith("AP002 (subscription_expansion, approver E011") for a in webex["expansion_approvals"])
+    assert tools.check_software_subscription("Miro")[0]["expansion_approvals"] == []
+
+
 def test_judge_evidence_keeps_the_newest_results_whole():
     import sys, pathlib
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "evals"))

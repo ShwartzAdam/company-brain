@@ -49,12 +49,16 @@ def check_software_subscription(software: str, seats_to_add: int | None = None) 
         "WHERE lower(sys.system_name) LIKE lower(?) OR lower(v.vendor_name) LIKE lower(?) "
         "ORDER BY sys.system_name", (like, like))
     order = ["subscription_id", "system_name", "vendor_name", "contract_id", "seat_limit", "active_seats", "over_limit",
-             "annual_cost", "annual_cost_above_threshold", "cost_per_seat", "seats_available", "status", "renewal_date"] + (["seats_to_add", "expansion_cost", "expansion_above_threshold"] if seats_to_add else [])
+             "annual_cost", "annual_cost_above_threshold", "cost_per_seat", "seats_available", "expansion_approvals", "status", "renewal_date"] + (["seats_to_add", "expansion_cost", "expansion_above_threshold"] if seats_to_add else [])
     for s in out:
         s["seats_available"] = s["seat_limit"] - s["active_seats"]
         s["over_limit"] = s["active_seats"] > s["seat_limit"]
         # ponytail: per-seat price is annual_cost / seat_limit; use the contract's unit price if the data ever carries one.
         s["annual_cost_above_threshold"] = (s["annual_cost"] or 0) > config.Q3_APPROVAL_THRESHOLD
+        s["expansion_approvals"] = [f"{a['approval_id']} ({a['request_type']}, approver {a['approver_id']}, {a['status']})" for a in db.rows(
+            "SELECT a.approval_id, a.request_type, a.approver_id, a.status FROM approvals a JOIN access_requests r ON a.request_id = r.request_id "
+            "JOIN systems sys ON r.system_id = sys.system_id WHERE a.request_type = 'subscription_expansion' AND sys.system_name = ? "
+            "ORDER BY a.approval_id", (s["system_name"],))]
         s["cost_per_seat"] = round((s["annual_cost"] or 0) / s["seat_limit"], 2) if s["seat_limit"] else None
         if seats_to_add:
             s["seats_to_add"] = seats_to_add
