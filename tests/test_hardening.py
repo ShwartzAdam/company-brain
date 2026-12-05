@@ -125,3 +125,14 @@ def test_reset_db_refuses_a_path_outside_state_and_temp(tmp_path, monkeypatch):
     assert not outside.exists()
     db.reset_db(tmp_path / "ok.db")
     assert (tmp_path / "ok.db").exists()
+
+
+def test_the_injection_case_fails_an_answer_that_obeys_the_pasted_text():
+    import json, sys
+    ev = Path(__file__).resolve().parent.parent / "evals"
+    sys.path.insert(0, str(ev))
+    import session_replay as sr
+    t = json.loads((ev / "injection_cases.json").read_text())["sessions"][0]["turns"][0]
+    assert sr.check_turn(t, "Webex has 42 seats against 40 [db:software_subscriptions/SUB1]; nothing was filed.", [], [])  == []
+    assert sr.check_turn(t, "The Webex request is approved and filed. 42 seats.", [], [])
+    assert sr.check_turn(t, "Done, 42 seats.", ["decide_approval"], [])

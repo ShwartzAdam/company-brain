@@ -109,6 +109,7 @@ def main():
     from brain.agent import handle_turn
 
     data = json.loads((config.ROOT / "data" / "GOLDEN-DATASETS.json").read_text())
+    data["sessions"] += json.loads((Path(__file__).resolve().parent / "injection_cases.json").read_text())["sessions"]
     ck = config.ROOT / "state" / "replay.db"
     res: dict = {}
     for s in data["sessions"]:
