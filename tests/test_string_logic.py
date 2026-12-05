@@ -68,3 +68,4 @@ def test_row_fact_keeps_start_date_of_a_full_employee_row():
            "department_id": "D_CS", "manager_id": "E018", "location": "Israel", "employment_type": "Full-time",
            "status": "preboarding", "start_date": "2026-08-01", "user_group_id": "UG_REGULAR", "source": "db:employees/E001"}
     assert upcoming_start_date(row_facts([{"result": [row]}]), "2026-07-01") == "2026-08-01"
+

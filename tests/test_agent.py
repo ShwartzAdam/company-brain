@@ -112,8 +112,7 @@ def test_rearm_widens_reads_once_never_writes(scripted, hits, tmp_path):
 
 def test_access_request_writes_nothing_and_is_pending(scripted, hits, tmp_path):
     before = counts()
-    scripted(plan("access_request"), '{"tool":"get_employee","args":{"query":"Rachel Stein"}}', '{"done":true}',
-             "I have filed the request.")
+    scripted(plan("access_request", subject_name="Rachel Stein", system_name="Webex"), "I have filed the request.")
     r = turn("E004", "OK, I'm saying so: file the Webex access request for Rachel Stein.", "t-g", tmp_path, "UG_HR")
     assert counts() == before and r.status == "pending"
     assert "not filed" in r.answer.lower() or "not filed or granted" in r.answer.lower()

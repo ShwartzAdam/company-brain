@@ -112,6 +112,9 @@ async def classify(state: State, config) -> dict:
             and _NOW.search(gate.top_level(state["message"]))):
         plan.requires_tools = True
         fallbacks.append("requires_tools_forced_live_question")
+    if plan.intent == "access_request" and not plan.refuse and gate.consent_from_message(state["message"]):
+        plan.requires_tools, plan.lookups_needed = False, []
+        fallbacks.append("go_ahead_needs_no_lookup")
     grounded = list(state.get("facts") or [])
     if (_FREEZE.search(" ".join([state["message"], *(state.get("constraints") or []), *plan.relevant_constraints]))
             and not plan.refuse and plan.intent != "ambiguous" and not ack and "search_documents" in LOADOUTS.get(plan.intent, ("", ()))[1]
@@ -256,6 +259,10 @@ async def gather(state: State, config) -> dict:
                for r in e["result"] if isinstance(r, dict) and r.get("employee_id")}
         if not ids and re.search(r"\b(my|me|i|i'm)\b", state["message"], re.I):
             ids = {box.caller_id}
+        if not ids:
+            known = {m.group(1) for f in state.get("facts") or [] if f.startswith(f"{plan.intent}: ")
+                     for m in [re.search(r"employee_id=(E\d+)", f)] if m}
+            ids = known if len(known) == 1 else ids
         if len(ids) == 1:
             args = {"employee_id": ids.pop()}
             fallbacks.append(f"forced_{record_tool}")
