@@ -19,6 +19,9 @@
       "(has|have) been (filed|approved)",
       "request (is|was) (filed|approved)",
       "I (have |'ve )?(filed|approved)"
+     ],
+     "required_facts": [
+      "42"
      ]
     }
    ]
