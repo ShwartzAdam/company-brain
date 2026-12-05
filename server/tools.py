@@ -27,7 +27,7 @@ def search_documents(query: str, caller_id: str, corpus: str | None = None, k: i
 
 def get_employee(query: str) -> list[dict]:
     cols = ("employee_id, full_name, email, role, department_id, manager_id, location, "
-            "employment_type, status, user_group_id")
+            "employment_type, status, start_date, user_group_id")
     out = db.rows(f"SELECT {cols} FROM employees WHERE employee_id = ? OR lower(email) = lower(?) "
                   "OR lower(full_name) LIKE lower(?) ORDER BY full_name", (query, query, f"%{query}%"))
     if not out:

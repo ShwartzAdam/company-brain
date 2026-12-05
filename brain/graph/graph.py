@@ -1,3 +1,4 @@
+import datetime
 import operator
 import re
 from typing import Annotated, TypedDict, get_args
@@ -11,7 +12,7 @@ from brain.answer import checklist
 
 from brain.webex import gate
 from brain.answer.claims import clean_citations, ground
-from brain.graph.evidence import (ambiguous_first_name, evidence_text, live_evidence, render_evidence,
+from brain.graph.evidence import (ambiguous_first_name, upcoming_start_date, evidence_text, live_evidence, render_evidence,
                             row_facts, sources_of)
 from brain.webex.handoff import WebexHandoff, make_key
 from brain.graph.prompts import ANSWER_SYSTEM, GATHER_SYSTEM
@@ -26,7 +27,17 @@ MAX_FACTS = 60
 FREEZE_NOTE = "note: the Q3 SaaS freeze memo was looked up for this conversation"
 _GENERIC_SUBJECT = re.compile(r"\b(user|caller|requester|requestor|myself|me|i|employee|hire|joiner|person|someone|unspecified|unknown|unnamed|n/a|none|tbd)\b|not provided|\[", re.I)
 _FREEZE = re.compile(r"\bfreeze\b", re.I)
+_DEVICE = re.compile(r"\b(laptop|monitor|headset|dock|keyboard)s?\b", re.I)
+_PERIPHERAL = re.compile(r"\b(monitor|headset|dock|keyboard)s?\b", re.I)
+_READY = re.compile(r"\b(ready|available|in stock|on hand)\b", re.I)
+_SEAT = re.compile(r"\bseats?\b", re.I)
+_MONEY = re.compile(r"\b(finance|approv\w*|cost\w*|budget)\b", re.I)
 _NOW = re.compile(r"\b(right now|currently|at the moment|as of now|yet|still|ready)\b|\bbefore the \d", re.I)
+
+
+def _date_forms(iso: str) -> list[str]:
+    d = datetime.date.fromisoformat(iso)
+    return [iso, f"{d:%B} {d.day}", f"{d:%b} {d.day}", f"{d.day} {d:%B}", f"{d.day} {d:%b}"]
 
 
 class State(TypedDict, total=False):
@@ -106,6 +117,23 @@ async def classify(state: State, config) -> dict:
             and _NOW.search(gate.top_level(state["message"]))):
         plan.requires_tools = True
         fallbacks.append("requires_tools_forced_live_question")
+    if plan.intent == "access_request" and not plan.refuse and gate.consent_from_message(state["message"]):
+        plan.requires_tools, plan.lookups_needed = False, []
+        fallbacks.append("go_ahead_needs_no_lookup")
+    top = gate.top_level(state["message"])
+    if (not plan.refuse and not plan.closes_topic and _SEAT.search(top)
+            and (plan.intent == "ticket_status" or (plan.intent == "policy_question" and _MONEY.search(top)))):
+        plan.intent, plan.requires_tools = "subscription_review", True
+        plan.lookups_needed = [*plan.lookups_needed, "the subscription's seat limit, active seats and annual cost"]
+        fallbacks.append("seat_question_is_subscription_review")
+    if plan.intent in ("onboarding_status", "equipment_request") and not plan.refuse:
+        if _DEVICE.search(top) and _READY.search(top):
+            plan.requires_tools = True
+            fallbacks.append("inventory_lookup_forced")
+        elif (peripheral := _PERIPHERAL.search(top)):
+            plan.requires_tools = True
+            plan.search_query = f"{peripheral.group(1).lower()} equipment eligibility policy"
+            fallbacks.append("equipment_policy_lookup_forced")
     grounded = list(state.get("facts") or [])
     if (_FREEZE.search(" ".join([state["message"], *(state.get("constraints") or []), *plan.relevant_constraints]))
             and not plan.refuse and plan.intent != "ambiguous" and not ack and "search_documents" in LOADOUTS.get(plan.intent, ("", ()))[1]
@@ -230,7 +258,7 @@ async def gather(state: State, config) -> dict:
     plan = TurnPlan(**state["plan"])
     if (plan.requires_tools and "search_documents" in visible and not error
             and not any(t["tool"] == "search_documents" and not t.get("rejected") and not t.get("failed") for t in log)
-            and (plan.intent == "policy_question" or any(_DOC_WORDS.search(x) for x in needed)
+            and (plan.intent == "policy_question" or "equipment_policy_lookup_forced" in fallbacks or any(_DOC_WORDS.search(x) for x in needed)
                  or _DOC_WORDS.search(gate.top_level(state["message"])))):
         args = {"query": _search_query(state)}
         fallbacks.append("forced_document_search")
@@ -243,6 +271,16 @@ async def gather(state: State, config) -> dict:
             fallbacks.append("tool_failed:search_documents")
             log.append({"tool": "search_documents", "args": args, "failed": True})
             ev.append({"tool": "search_documents", "args": args, "result": f"ERROR: search failed ({str(e)[:200]}). Say the document could not be searched."})
+    if ("inventory_lookup_forced" in fallbacks and "check_asset_inventory" in visible and not error
+            and not any(t["tool"] == "check_asset_inventory" and not t.get("rejected") and not t.get("failed") for t in log)):
+        args = {"asset_type": _DEVICE.search(gate.top_level(state["message"])).group(1).lower()}
+        try:
+            res = await box.call("check_asset_inventory", args)
+            log.append({"tool": "check_asset_inventory", "args": args})
+            ev.append({"tool": "check_asset_inventory", "args": args, "result": res})
+            srcs += sources_of(res)
+        except Exception:  # noqa: BLE001
+            fallbacks.append("tool_failed:check_asset_inventory")
     record_tool = {"onboarding_status": "list_onboarding_tasks", "ticket_status": "list_employee_tickets"}.get(plan.intent)
     if (plan.requires_tools and record_tool and record_tool in visible and not error
             and not any(t["tool"] == record_tool and not t.get("rejected") and not t.get("failed") for t in log)):
@@ -250,6 +288,12 @@ async def gather(state: State, config) -> dict:
                for r in e["result"] if isinstance(r, dict) and r.get("employee_id")}
         if not ids and re.search(r"\b(my|me|i|i'm)\b", state["message"], re.I):
             ids = {box.caller_id}
+        if not ids:
+            src = {"list_onboarding_tasks": "[db:onboarding_tasks/", "list_employee_tickets": "[db:tickets/"}[record_tool]
+            known = [m.group(1) for f in state.get("facts") or [] if f.startswith(f"{plan.intent}: ") and src in f
+                     for m in [re.search(r"employee_id=(E\d+)", f)] if m]
+            ids = {known[-1]} if known else ids
+            fallbacks.append(f"employee_from_facts:{sorted(set(known))}")
         if len(ids) == 1:
             args = {"employee_id": ids.pop()}
             fallbacks.append(f"forced_{record_tool}")
@@ -409,7 +453,7 @@ async def answer(state: State, config) -> dict:
                 ("Decisions and unresolved work (recorded by code):\n" + "\n".join(f"- {x}" for x in ml) + "\n") if ml else "") + (f"Today: {config['configurable'].get('as_of', '')[:10]}\n" + (f"This request is {subj}.\n" if subj else "") +
                 f"Facts: {state.get('facts')}\nConstraints: {state.get('constraints')}\n"
                 f"Recent conversation:\n{render(_window(state))}\n\n"
-                f"Evidence:\n{ev_text}\n\nQuestion:\n{state['message']}")
+                f"Evidence:\n{ev_text}\n\nQuestion:\n{gate.without_quotes(state['message'])}")
         if state.get("handoff"):
             body += (f"\n\nA handoff to the Webex workflow was recorded as PENDING for {state['handoff']['subject_employee_id']} "
                      f"({state['handoff']['system']}). It is not filed, approved or granted.")
@@ -446,6 +490,10 @@ async def answer(state: State, config) -> dict:
     if blocked and "blocked" not in text.lower():
         text += " Blocked in the onboarding table: " + "; ".join(
             f"{i.label.rstrip('.')} ({i.task_id}): {i.blocked_reason}" + "".join(f" [{c}]" for c in i.citations) for i in blocked) + "."
+    if plan.intent == "onboarding_status" and status != "failed":
+        start = upcoming_start_date([*(state.get("facts") or []), *row_facts(evid)], config["configurable"].get("as_of", ""))
+        if start and not any(f in text for f in _date_forms(start)):
+            text += f" Start date: {start}."
     _io({"evidence_items": len(evid), "handoff": bool(h)}, {"answer": text[:400], "status": status})
     cl = checklist.build(evid)
     return {"answer": text, "status": status, "fallbacks": fallbacks, "checklist": cl.model_dump() if cl else None, "facts": _union(state.get("facts"), [*(FREEZE_NOTE for _ in [0] if any("saas_renewal_freeze" in x for e in evid for x in sources_of(e["result"]))),

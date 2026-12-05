@@ -112,8 +112,7 @@ def test_rearm_widens_reads_once_never_writes(scripted, hits, tmp_path):
 
 def test_access_request_writes_nothing_and_is_pending(scripted, hits, tmp_path):
     before = counts()
-    scripted(plan("access_request"), '{"tool":"get_employee","args":{"query":"Rachel Stein"}}', '{"done":true}',
-             "I have filed the request.")
+    scripted(plan("access_request", subject_name="Rachel Stein", system_name="Webex"), "I have filed the request.")
     r = turn("E004", "OK, I'm saying so: file the Webex access request for Rachel Stein.", "t-g", tmp_path, "UG_HR")
     assert counts() == before and r.status == "pending"
     assert "not filed" in r.answer.lower() or "not filed or granted" in r.answer.lower()
@@ -868,3 +867,29 @@ def test_a_rules_statement_needs_no_lookup_but_the_next_turn_still_reads_the_mem
     scripted(plan("subscription_review", True), '{"tool":"search_documents","args":{"query":"Q3 freeze"}}', '{"done":true}', "ok")
     r2 = turn("E006", "What is Webex costing us annually?", "t-ack", tmp_path, "UG_IT")
     assert "freeze_memo_lookup_forced" in r2.extra["fallbacks"] and "search_documents" in r2.tool_sequence
+
+
+def test_laptop_ready_question_forces_the_asset_inventory_even_if_planner_skips(scripted, hits, tmp_path):
+    scripted(plan("onboarding_status", tools=False), '{"done":true}', "A laptop is available.")
+    r = turn("E004", "Is there a laptop ready for her?", "t-inv", tmp_path, "UG_HR")
+    assert "check_asset_inventory" in r.tool_sequence
+
+
+def test_peripheral_question_forces_a_policy_search_even_if_planner_skips(scripted, hits, tmp_path):
+    scripted(plan("onboarding_status", tools=False), '{"done":true}', "Monitors per policy.")
+    r = turn("E004", "Does she get a monitor and a headset as well?", "t-per", tmp_path, "UG_HR")
+    assert "search_documents" in r.tool_sequence
+
+
+def test_seat_question_labelled_ticket_status_becomes_a_subscription_review(scripted, hits, tmp_path):
+    scripted(plan("ticket_status", tools=False), '{"tool":"check_software_subscription","args":{"software":"Webex"}}',
+             '{"done":true}', "Webex is at 42 of 40 seats.")
+    r = turn("E004", "Now the Webex seat — is one actually available for her?", "t-seat", tmp_path, "UG_HR")
+    assert "check_software_subscription" in r.tool_sequence and "list_employee_tickets" not in r.tool_sequence
+
+
+def test_finance_seat_question_gets_the_subscription_tool(scripted, hits, tmp_path):
+    scripted(plan("policy_question", tools=False), '{"tool":"check_software_subscription","args":{"software":"Webex"}}',
+             '{"done":true}', "Finance approval is needed above 7,500.")
+    r = turn("E004", "Given the freeze, does adding a seat need Finance?", "t-fin", tmp_path, "UG_HR")
+    assert "check_software_subscription" in r.tool_sequence

@@ -91,8 +91,16 @@ def row_facts(evidence: list) -> list[str]:
             src = str(part.get("source", ""))
             if src.startswith("db:"):
                 body = ", ".join(f"{k}={v}" for k, v in part.items() if k != "source" and v not in (None, ""))
-                out.append(f"[{src}] {body}"[:240])
+                out.append(f"[{src}] {body}"[:400])
             elif src.startswith("documents/") and part.get("text") and docs < 3:
                 docs += 1
                 out.append(f"[{src}] {part.get('section', '')}: {' '.join(part['text'].split())[:300]}")
     return out
+
+
+_START = re.compile(r"\[db:employees/\w+\][^\n]*?\bstart_date=(\d{4}-\d{2}-\d{2})")
+
+
+def upcoming_start_date(facts: list[str], as_of: str) -> str | None:
+    dates = {m.group(1) for f in facts for m in [_START.search(f)] if m and m.group(1) >= as_of[:10]}
+    return dates.pop() if len(dates) == 1 else None

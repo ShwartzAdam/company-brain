@@ -38,6 +38,10 @@ def top_level(message: str) -> str:
     return "\n".join(keep)
 
 
+def without_quotes(message: str) -> str:
+    return "\n".join(l for l in message.splitlines() if not l.lstrip().startswith(">"))
+
+
 def consent_from_message(message: str) -> bool:
     for s in re.split(r"[.!?\n]+", top_level(message)):
         if _YES.search(s) and not _NO.search(s):
