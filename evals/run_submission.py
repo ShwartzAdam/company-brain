@@ -156,6 +156,34 @@ def verify(rows) -> list[str]:
     return bad
 
 
+RENEWAL_CASES = ("webex_renewal_approved", "webex_renewal_conditional", "webex_renewal_ambiguous")
+
+
+def renewal_run(dry: bool, environment: str) -> list[dict]:
+    """The optional Renewal driver (R-I-01..03): never part of the required 27, one trace per case, own DB per case."""
+    if dry:
+        os.environ["LANGFUSE_TRACING_ENABLED"] = "false"
+    else:
+        os.environ["LANGFUSE_TRACING_ENVIRONMENT"] = environment
+        from dotenv import load_dotenv
+        load_dotenv(ROOT / ".env")
+    from brain import llm
+    from renewal import driver, dry as renewal_dry
+    if dry:
+        llm.set_backend(renewal_dry.Honest())
+    rows = []
+    try:
+        for fx in RENEWAL_CASES:
+            row = driver.run_case(Path(tempfile.mkdtemp()) / "renewal.db", fx, environment)
+            row["trace_id"] = row["trace_id"] or f"dry-{fx}"
+            rows.append(row)
+            print(f"{fx} {row['status']:11} {row['stage']:20} {row['verdict']:7} trace={row['trace_id'][:8]}")
+    finally:
+        if dry:
+            llm.set_backend(None)
+    return rows
+
+
 def main():
     ap = argparse.ArgumentParser()
     g = ap.add_mutually_exclusive_group(required=True)
@@ -166,7 +194,17 @@ def main():
     ap.add_argument("--fill", help="SUBMISSION.md to write trace ids into (only with --submit)")
     ap.add_argument("--no-verify", action="store_true")
     ap.add_argument("--items", nargs="*", help="only these item ids (a partial run: never counted as the 27, never written to SUBMISSION.md)")
+    ap.add_argument("--renewal", action="store_true", help="run the optional Renewal cases instead of the required 27 "
+                    "(results go to evals/results/renewal-*.json; the required path is untouched)")
     a = ap.parse_args()
+    if a.renewal:
+        env = "submission" if a.submit else "rehearsal"
+        out = ROOT / "evals" / "results" / f"renewal-{'dry' if a.dry_run else env}.json"
+        out.parent.mkdir(exist_ok=True)
+        rows = renewal_run(a.dry_run, env)
+        out.write_text(json.dumps(rows, indent=1))
+        print(f"{len(rows)} renewal traces -> {out.name} (not scored by score_traces: it reads agent turns)")
+        return
     turns = load(a.yaml)
     c = counts(turns)
     assert c == EXPECTED, f"expected {EXPECTED}, the yaml has {c}"

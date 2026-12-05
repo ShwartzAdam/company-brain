@@ -139,8 +139,8 @@ def seat_assignment_status(system: str) -> list[dict]:
     return out
 
 
-def release_write(kind: str, key: str, as_of: str, fn) -> dict:
-    c = db.conn()
+def release_write(kind: str, key: str, as_of: str, fn, path=None) -> dict:
+    c = db.conn(path)
     try:
         done = c.execute("SELECT entity_id FROM write_keys WHERE key = ?", (key,)).fetchone()
         if done:
