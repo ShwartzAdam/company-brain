@@ -17,7 +17,7 @@ from brain.graph.evidence import (ambiguous_first_name, upcoming_start_date, evi
 from brain.webex.handoff import WebexHandoff, make_key
 from brain.graph.prompts import ANSWER_SYSTEM, GATHER_SYSTEM
 from brain.graph.plan import CLASSIFY_SYSTEM, PLAN_SCHEMA, Intent, TurnPlan, classify_prompt, parse_plan, render, window
-from brain.answer.rules import Rule, extract_rules
+from brain.answer.rules import Rule, extract_rules, unparsed_memo
 from brain.graph.scope import LOADOUTS, WRITE_TOOLS, select_tools, widen_reads
 from brain.answer.status import answer_agrees, claims_done, final_status
 from brain.webex.webex import AccessDecision, release_pending
@@ -431,6 +431,9 @@ async def answer(state: State, config) -> dict:
     rules = {r["name"]: r for r in [*(state.get("rules") or []), *extract_rules(evid)]}
     state = {**state, "rules": list(rules.values())}
     fallbacks = list(state.get("fallbacks") or [])
+    if unparsed_memo(evid):
+        fallbacks.append("freeze_rule_not_parsed")
+        get_client().update_current_span(level="WARNING", status_message="the freeze memo was read but no approval rule could be parsed from it")
     status = final_status(error=bool(state["error"]), clarify=plan.intent == "ambiguous", refuse=plan.refuse,
                           action_unreleased=plan.intent == "access_request")
     if amb:

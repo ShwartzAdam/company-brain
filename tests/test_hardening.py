@@ -1,0 +1,99 @@
+from pathlib import Path
+
+import pytest
+
+from brain import config, llm
+from brain.answer import rules
+from brain.answer.status import claims_done
+from server import people, retrieval
+
+MEMO = Path(__file__).resolve().parent.parent / "data/novaops/documents/internal_memos/saas_renewal_freeze_q3.md"
+
+
+class CountingBackend:
+    def __init__(self):
+        self.embeds = 0
+
+    def complete(self, messages, system, max_tokens, temperature):
+        return "[]"
+
+    def embed(self, text):
+        self.embeds += 1
+        return [0.0] * 8
+
+
+class EmptyIndex:
+    def search(self, index, body):
+        return {"hits": {"hits": []}}
+
+
+def test_one_search_embeds_the_query_once(monkeypatch):
+    monkeypatch.setenv("RETRIEVAL_VARIANT", "c")
+    b = CountingBackend()
+    llm.set_backend(b)
+    retrieval.embed_query.cache_clear()
+    retrieval.search("how many Webex seats are left", "E010", k=5, os_client=EmptyIndex())
+    assert b.embeds == 1
+
+
+class Span:
+    def __init__(self):
+        self.calls = []
+
+    def update_current_span(self, **kw):
+        self.calls.append(kw)
+
+
+def test_a_failed_systems_lookup_is_flagged_not_cached(monkeypatch):
+    span = Span()
+    monkeypatch.setattr(retrieval, "get_client", lambda: span)
+    retrieval._SYSTEMS.clear()
+
+    def boom(body, raw=False):
+        raise RuntimeError("index down")
+    assert retrieval._known_systems(boom, "E010") == []
+    assert span.calls and span.calls[0]["level"] == "WARNING"
+    ok = lambda body, raw=False: {"aggregations": {"s": {"buckets": [{"key": "Webex"}]}}}  # noqa: E731
+    assert retrieval._known_systems(ok, "E010") == ["Webex"]
+    retrieval._SYSTEMS.clear()
+
+
+def _memo_evidence(text):
+    return [{"tool": "search_documents", "args": {}, "result": [{"source": "documents/internal_memos/saas_renewal_freeze_q3.md", "text": text}]}]
+
+
+def test_the_threshold_in_config_is_the_one_the_memo_states():
+    found = rules.extract_rules(_memo_evidence(MEMO.read_text(encoding="utf-8")))
+    assert [r["threshold_usd"] for r in found] == [config.Q3_APPROVAL_THRESHOLD]
+
+
+def test_a_memo_read_without_a_parsable_rule_is_reported():
+    assert rules.unparsed_memo(_memo_evidence("Expansions need sign-off from Finance above a limit.")) is True
+    assert rules.unparsed_memo(_memo_evidence(MEMO.read_text(encoding="utf-8"))) is False
+    assert rules.unparsed_memo([]) is False
+
+
+@pytest.mark.parametrize("sentence", [
+    "I have set up the Webex account for her.",
+    "I've approved the request.",
+    "I have assigned a seat to Maya.",
+    "I have submitted the request to IT.",
+])
+def test_first_person_action_claims_are_caught(sentence):
+    assert claims_done(sentence)
+
+
+@pytest.mark.parametrize("sentence", [
+    "I have not approved anything.",
+    "Nothing has been set up yet.",
+    "Webex has 42 active seats against a limit of 40.",
+    "I cannot assign a seat; IT does that.",
+])
+def test_honest_sentences_are_not_flagged(sentence):
+    assert not claims_done(sentence)
+
+
+def test_the_directory_gives_each_employee_their_real_group():
+    d = {e["employee_id"]: e for e in people.directory()}
+    assert d["E010"]["user_group_id"] == "UG_REGULAR" and d["E004"]["user_group_id"] == "UG_HR"
+    assert d["E010"]["full_name"] == "Rachel Stein"

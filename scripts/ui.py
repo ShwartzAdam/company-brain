@@ -9,10 +9,15 @@ from langfuse import get_client  # noqa: E402
 
 from brain.agent import handle_turn  # noqa: E402
 
-AS_OF = "2026-07-01T12:00:00Z"
+from server import people  # noqa: E402
 
-caller = st.sidebar.text_input("Caller id", "E010")
-group = st.sidebar.selectbox("User group", ["UG_REGULAR", "UG_HR", "UG_IT"])
+st.sidebar.caption("Demo only: no login. Pick who you are pretending to be.")
+people_by_id = {e["employee_id"]: e for e in people.directory()}
+caller = st.sidebar.selectbox("Caller", list(people_by_id), index=list(people_by_id).index("E010") if "E010" in people_by_id else 0,
+                              format_func=lambda i: f"{i} {people_by_id[i]['full_name']}")
+group = people_by_id[caller]["user_group_id"]
+st.sidebar.caption(f"Group: {group}")
+AS_OF = st.sidebar.text_input("As of (date used instead of the clock)", "2026-07-01") + "T12:00:00Z"
 if st.sidebar.button("New thread"):
     st.session_state.clear()
 
