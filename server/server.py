@@ -5,7 +5,7 @@ from langfuse import get_client
 from mcp.server.fastmcp import Context, FastMCP
 from mcp.server.fastmcp.server import Settings as _S
 
-from brain import config
+from brain import config, identity
 
 from server import tools
 
@@ -20,6 +20,18 @@ WRITE = [tools.create_access_request, tools.create_ticket, tools.request_approva
          tools.record_consent]
 
 
+def authorize(fn, meta: dict, kw: dict) -> None:
+    if not identity.enabled():
+        return
+    who, scope, sig = meta.get("identity_caller"), meta.get("identity_scope"), meta.get("identity_sig")
+    if not (who and scope and identity.verify(who, scope, sig)):
+        raise PermissionError("unauthenticated: missing or invalid caller identity")
+    if "caller_id" in kw and kw["caller_id"] != who:
+        raise PermissionError(f"caller_id {kw['caller_id']} does not match the signed identity")
+    if fn in WRITE and scope != "write":
+        raise PermissionError(f"{fn.__name__} needs write scope")
+
+
 def traced(fn):
     sig = inspect.signature(fn)
 
@@ -32,6 +44,7 @@ def traced(fn):
         try:
             with lf.start_as_current_observation(name=f"server.{fn.__name__}", as_type="tool", trace_context=link,
                                                  metadata={"request_id": meta.get("request_id", ""), "process": "mcp-server"}) as sp:
+                authorize(fn, meta, kw)
                 out = fn(*a, **kw)
                 sp.update(output={"rows": len(out) if isinstance(out, list) else 1,
                                   **({"replayed": out["replayed"]} if isinstance(out, dict) and "replayed" in out else {})})

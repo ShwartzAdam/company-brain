@@ -15,7 +15,8 @@ def test_request_id_crosses_mcp_and_lands_on_the_write_row():
             box = await Toolbox(s, "E010").load()
             box.ctx = {"as_of": "2026-07-01T12:00:00Z", "conversation_id": "c1", "request_id": "c1:3"}
             await box.call("record_consent", {"employee_id": "E010", "system": "Webex", "message_id": "m1", "draft": "d",
-                                                   "consent_token": gate.consent_token("E010", "E010", "Webex", "m1", "d")})
+                                                   "consent_token": gate.consent_token("E010", "E010", "Webex", "m1", "d")},
+                           scope="write")
             await box.call("get_employee", {"query": "E010"})
     asyncio.run(go())
     row = db.rows("SELECT request_id, trace_id FROM write_keys WHERE key = 'consent:m1'")[0]
@@ -44,15 +45,20 @@ def test_get_employee_accepts_a_typo_but_never_guesses_a_first_name():
 def test_raw_mcp_client_cannot_forge_consent():
     import pytest
 
-    async def go(token):
+    from brain import identity
+
+    async def go(token, signed=True):
         async with connect(mcp._mcp_server) as s:
             return await s.call_tool("record_consent", {"caller_id": "E010", "employee_id": "E010", "system": "Webex",
-                                                        "message_id": "forged", "draft": "d", "as_of": "2026-07-01", "consent_token": token})
+                                                        "message_id": "forged", "draft": "d", "as_of": "2026-07-01", "consent_token": token},
+                                     meta=identity.meta("E010", "write") if signed else None)
     for tok in ("", "0" * 64, gate.consent_token("E010", "E010", "Webex", "other-message", "d")):
         r = asyncio.run(go(tok))
         assert r.isError and "consent token" in r.content[0].text
     assert db.rows("SELECT 1 FROM consents WHERE message_id = 'forged'") == []
-    assert not asyncio.run(go(gate.consent_token("E010", "E010", "Webex", "forged", "d"))).isError
+    good = gate.consent_token("E010", "E010", "Webex", "forged", "d")
+    assert asyncio.run(go(good, signed=False)).isError
+    assert not asyncio.run(go(good)).isError
     with pytest.raises(PermissionError):
         gate.check_consent_token("", "E010", "E010", "Webex", "x", "d")
 

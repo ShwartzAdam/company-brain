@@ -153,7 +153,10 @@ def _system(name: str) -> dict:
 
 
 def _allowed_actor(caller_id: str, employee_id: str) -> bool:
-    if caller_id == employee_id or people.is_manager(caller_id):
+    if caller_id == employee_id:
+        return True
+    boss = db.rows("SELECT manager_id FROM employees WHERE employee_id = ?", (employee_id,))
+    if boss and boss[0]["manager_id"] == caller_id:
         return True
     r = db.rows("SELECT user_group_id FROM employees WHERE employee_id = ?", (caller_id,))
     return bool(r) and r[0]["user_group_id"] in ("UG_HR", "UG_IT")

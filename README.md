@@ -141,6 +141,7 @@ agent.resume          its own trace; metadata resume_of = the paused turn's requ
 
 ### Changed in the product code (instrumentation, plus two behaviour changes)
 - Behaviour: `get_employee` accepts a near-exact full name ("rrachel stein" returned nothing before; "Maya" stays ambiguous). `record_consent` now needs an HMAC minted from `CONSENT_SECRET` (set it in `.env`, same value for the app and the server), so a client with raw MCP access cannot create consent; the regex consent heuristic itself is unchanged.
+- Identity: every MCP call carries a signed caller identity (`brain/identity.py`, HMAC from `CONSENT_SECRET`, same value for the app and the server). The server (`server/server.py`, `authorize`) refuses an unsigned or forged caller, a `caller_id` argument that differs from the signed one, and any write tool called with read scope; only `WebexWorkflow` and `release_pending` ask for write scope. `_allowed_actor` now accepts the subject, the subject's own manager, HR or IT (before: any manager). `MCP_AUTH=off` restores the old open behaviour. Limits: it is a shared secret on one machine, not a login, and `scripts/ui.py` still takes the caller id from a text box.
 - `write_keys` gained `request_id` and `trace_id`; older databases get the columns on first open.
 
 ### RAG preprocessing investigation
