@@ -893,3 +893,14 @@ def test_finance_seat_question_gets_the_subscription_tool(scripted, hits, tmp_pa
              '{"done":true}', "Finance approval is needed above 7,500.")
     r = turn("E004", "Given the freeze, does adding a seat need Finance?", "t-fin", tmp_path, "UG_HR")
     assert "check_software_subscription" in r.tool_sequence
+
+
+def test_forced_checklist_lookup_uses_the_employee_whose_tasks_were_fetched_not_a_later_row(scripted, hits, tmp_path):
+    scripted(plan("onboarding_status", True),
+             '{"tool":"list_onboarding_tasks","args":{"employee_id":"E001"}}',
+             '{"tool":"get_employee","args":{"employee_id":"E014"}}', '{"done":true}', "Maya has open tasks.")
+    turn("E004", "What does Maya still have to do?", "t-e14", tmp_path, "UG_HR")
+    scripted(plan("onboarding_status", True), '{"done":true}', "Still open: Okta.")
+    r = turn("E004", "What's still open on her checklist after that?", "t-e14", tmp_path, "UG_HR")
+    assert "employee_from_facts:['E001']" in r.extra["fallbacks"]
+    assert "forced_list_onboarding_tasks" in r.extra["fallbacks"]
