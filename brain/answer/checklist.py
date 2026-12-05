@@ -36,7 +36,7 @@ def build(evidence: list) -> OnboardingChecklist | None:
     for _, t in tasks:
         cites, reason = [t["source"]], ""
         if t["status"] == "blocked":
-            reason = "Blocked in the onboarding table."
+            reason = "the table records it as blocked, and the cause was not checked in this turn."
             for s in subs:
                 if s["system_name"].lower() in t["description"].lower():
                     cites.append(s["source"])
