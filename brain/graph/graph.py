@@ -63,15 +63,20 @@ class State(TypedDict, total=False):
 _ROW_FACT = re.compile(r"^(?:" + "|".join(get_args(Intent)) + r"): ")
 
 
-def _union(old, new, cap: int | None = MAX_FACTS):
+def _union(old, new, cap: int | None = MAX_FACTS, closed=(), current=None):
     out = list(dict.fromkeys([*(old or []), *(new or [])]))
     if not cap or len(out) <= cap:
         return out
-    drop = len(out) - cap
-    gone = [i for i, f in enumerate(out) if _ROW_FACT.match(f)][:drop]
-    gone += [i for i in range(len(out)) if i not in gone][:drop - len(gone)]
-    gone = set(gone)
-    return [f for i, f in enumerate(out) if i not in gone]
+
+    def tier(f):  # drop order at the cap: stale-topic rows, other rows, document passages, then the rest (oldest first)
+        if not _ROW_FACT.match(f):
+            return 3
+        topic = f.split(": ", 1)[0]
+        if "[documents/" in f.split(" ", 2)[1]:
+            return 2
+        return 0 if topic in closed or (current and topic != current) else 1
+    drop = sorted(range(len(out)), key=lambda i: (tier(out[i]), i))[:len(out) - cap]
+    return [f for i, f in enumerate(out) if i not in set(drop)]
 
 
 def _window(state):
@@ -118,7 +123,7 @@ async def classify(state: State, config) -> dict:
                                                                    and any(i in f for i in ids))]
             closed.append(prev)
         facts.append(f"decision: closed - {plan.closes_topic}")
-    return {"plan": plan.model_dump(), "closed": closed, "handoff": None, "decision": None, "pause_now": False, "checklist": None, "facts": _union(facts, plan.relevant_facts),
+    return {"plan": plan.model_dump(), "closed": closed, "handoff": None, "decision": None, "pause_now": False, "checklist": None, "facts": _union(facts, plan.relevant_facts, closed=closed, current=plan.intent),
             "constraints": _union(state.get("constraints"), plan.relevant_constraints, cap=None),
             "evidence": [], "tool_log": [], "sources": [], "rearmed": False, "error": "", "answer": "", "scope": "none", "visible": [],
             "fallbacks": fallbacks}
@@ -463,7 +468,7 @@ async def answer(state: State, config) -> dict:
     _io({"evidence_items": len(evid), "handoff": bool(h)}, {"answer": text[:400], "status": status})
     cl = checklist.build(evid)
     return {"answer": text, "status": status, "fallbacks": fallbacks, "checklist": cl.model_dump() if cl else None, "facts": _union(state.get("facts"), [*(FREEZE_NOTE for _ in [0] if any("saas_renewal_freeze" in x for e in evid for x in sources_of(e["result"]))),
-                                                  *(f"{plan.intent}: {f}" for f in row_facts(evid))]), "rules": state["rules"],
+                                                  *(f"{plan.intent}: {f}" for f in row_facts(evid))], closed=state.get("closed") or (), current=plan.intent), "rules": state["rules"],
             "messages": [{"role": "user", "content": state["message"], "intent": plan.intent},
                          {"role": "assistant", "content": text, "intent": plan.intent}]}
 
