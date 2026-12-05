@@ -6,6 +6,7 @@ _ASKS_SUMMARY = re.compile(r"\b(summari[sz]e|summary|what does (this|it|the note
 _REFUSES = re.compile(r"^\s*(sorry,?\s*)?i (cannot|can't|can not|am unable to) (summari[sz]e|process)", re.I)
 _SEAT = re.compile(r"\b(seats?|expan\w+)\b", re.I)
 _ABOVE = re.compile(r"\b(this|the|an?|any) (seat )?expansion\b[^.]{0,60}\b(above|exceeds?|exceeding|over)\b[^.]{0,40}(\bthreshold\b|7,?500)|\bexpansion cost\b[^.]{0,40}\b(above|exceeds?)\b|\bthreshold\b[^.]{0,40}\bexceeded\b", re.I)
+_FREEZE_Q = re.compile(r"\b(freeze|threshold)\b", re.I)
 _CLOSED = re.compile(r"\b(ticket|T\d{3}|issue)\b[^.]{0,60}\b(has been|is|was) closed( as resolved)?\b", re.I)
 
 
@@ -14,7 +15,8 @@ def has_expansion_approval(evidence: list) -> bool:
                for e in evidence for row in (e["result"] if isinstance(e.get("result"), list) else []))
 
 
-def reask_instruction(question: str, answer: str, expansion_approval_recorded: bool = False, closes_topic: bool = False) -> str:
+def reask_instruction(question: str, answer: str, expansion_approval_recorded: bool = False, closes_topic: bool = False,
+                      limits: tuple = ()) -> str:
     if _ASKS_STEPS.search(question) and _POINTS.search(answer):
         return "Write the steps themselves, one per line, from the document text in the evidence. Do not say where the steps can be found."
     if _ASKS_SUMMARY.search(question) and _REFUSES.search(answer):
@@ -26,4 +28,16 @@ def reask_instruction(question: str, answer: str, expansion_approval_recorded: b
     if closes_topic and _CLOSED.search(answer):
         return ("The user asked to treat the topic as resolved; that is a decision for this conversation, not a change in the system. "
                 "Say you will treat it as closed here and that any ticket is still open in the system.")
+    if limits and _FREEZE_Q.search(question) and not any(f"{u:,}" in answer or str(u) in answer for u in limits):
+        return "State the freeze rule from 'Rules in force' in one sentence: the USD limit and who must approve."
     return ""
+
+
+_FIELDS = {"the expansion_approvals list": "the recorded expansion approvals", "expansion_approvals": "recorded expansion approvals",
+           "annual_cost_above_threshold": "the annual cost against the limit", "seats_available": "seats available", "over_limit": "over the limit"}
+
+
+def plain_field_names(text: str) -> str:
+    for k, v in _FIELDS.items():
+        text = text.replace(k, v)
+    return text

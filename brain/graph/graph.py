@@ -11,7 +11,7 @@ from brain import llm
 from brain.answer import checklist
 
 from brain.webex import gate
-from brain.answer.reask import has_expansion_approval, reask_instruction
+from brain.answer.reask import has_expansion_approval, plain_field_names, reask_instruction
 from brain.answer.claims import clean_citations, flag_uncited, ground
 from brain.graph.evidence import (ambiguous_first_name, upcoming_start_date, evidence_text, live_evidence, render_evidence,
                             row_facts, sources_of)
@@ -123,7 +123,7 @@ async def classify(state: State, config) -> dict:
             facts = [f for f in facts if f not in gone and not (ids and not f.startswith("decision:")
                                                                    and any(i in f for i in ids))]
             closed.append(prev)
-        facts.append(f"decision: closed - {plan.closes_topic}")
+        facts.append(f"decision: closed - {plan.closes_topic} (the user asked to treat it as resolved; no record in the system was changed)")
     return {"plan": plan.model_dump(), "closed": closed, "handoff": None, "decision": None, "pause_now": False, "checklist": None, "facts": _union(facts, plan.relevant_facts, closed=closed, current=plan.intent),
             "constraints": _union(state.get("constraints"), plan.relevant_constraints, cap=None),
             "evidence": [], "tool_log": [], "sources": [], "rearmed": False, "error": "", "answer": "", "scope": "none", "visible": [],
@@ -481,12 +481,14 @@ async def answer(state: State, config) -> dict:
             body += (f"\n\nA handoff to the Webex workflow was recorded as PENDING for {state['handoff']['subject_employee_id']} "
                      f"({state['handoff']['system']}). It is not filed, approved or granted.")
         text = llm.complete([{"role": "user", "content": body}], ANSWER_SYSTEM.format(status=status), max_tokens=700)
-        fix = reask_instruction(gate.without_quotes(state["message"]), text, has_expansion_approval(evid), bool(plan.closes_topic))
+        fix = reask_instruction(gate.without_quotes(state["message"]), text, has_expansion_approval(evid), bool(plan.closes_topic),
+                              [r["threshold_usd"] for r in rules.values()])
         if fix:
             fallbacks.append("answer_reasked")
             again = llm.complete([{"role": "user", "content": body}, {"role": "assistant", "content": text}, {"role": "user", "content": fix}],
                                  ANSWER_SYSTEM.format(status=status), max_tokens=700)
             text = again.strip() or text
+        text = plain_field_names(text)
     if plan.intent != "ambiguous" and status != "failed":
         allowed = set(state.get("sources") or []) | set(re.findall(r"\[((?:db:|documents/)[^\]]+)\]", " ".join(state.get("facts") or [])))
         allowed |= {str(p["source"]) for e in evid for p in (e["result"] if isinstance(e["result"], list) else [])

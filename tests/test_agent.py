@@ -1079,3 +1079,11 @@ def test_an_answer_that_only_points_to_the_steps_is_asked_again_once(scripted, h
              "The VPN steps are in the VPN Access KB article.", "1. Install the client. 2. Sign in with Okta.")
     r = turn("E010", "i only need the vpn steps, can you find them?", "t-reask", tmp_path)
     assert "Install the client" in r.answer and "answer_reasked" in r.extra["fallbacks"]
+
+
+def test_the_closed_topic_line_says_no_record_changed(scripted, hits, tmp_path):
+    scripted(plan("equipment_request", False, closes_topic="Rachel Stein's Webex ticket"), "ok, moving on")
+    turn("E004", "IT has that one, drop it.", "t-c9", tmp_path, "UG_HR")
+    b = scripted(plan("onboarding_status", False), "answer")
+    turn("E004", "Summarise.", "t-c9", tmp_path, "UG_HR")
+    assert "no record in the system was changed" in b.calls[0][0][0]["content"]

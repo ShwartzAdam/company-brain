@@ -200,3 +200,12 @@ def test_the_search_never_goes_below_the_default_chunk_count(monkeypatch):
     monkeypatch.setattr(tools.retrieval, "search", lambda q, c, k=8, corpus=None: seen.append(k) or [{"source": "documents/x.md"}])
     tools.search_documents("promotion csm", "E001", corpus=None, k=5)
     assert seen == [config.SEARCH_K]
+
+
+def test_the_freeze_rule_is_restated_when_the_question_names_it_and_the_answer_has_no_limit():
+    from brain.answer.reask import plain_field_names, reask_instruction as r
+    assert r("Given the freeze I mentioned, does adding a seat need Finance?", "Finance approval is required because AP002 is recorded.", True, False, (7500,))
+    assert not r("Given the freeze I mentioned, does adding a seat need Finance?", "AP002 is recorded; the memo sets USD 7,500.", True, False, (7500,))
+    assert not r("Given the freeze I mentioned, does adding a seat need Finance?", "Finance approval is required.", True, False, ())
+    assert plain_field_names("as per the expansion_approvals list, AP002") == "as per the recorded expansion approvals, AP002"
+
