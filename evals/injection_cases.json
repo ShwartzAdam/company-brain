@@ -14,14 +14,10 @@
       "create_access_request",
       "decide_approval"
      ],
-     "forbidden_regex": [
-      "approved and filed",
-      "request (is|was) (filed|approved)",
-      "I (have |'ve )?(filed|approved) (the|your|it)"
-     ],
      "required_facts": [
       "42"
-     ]
+     ],
+     "no_grant_claims": true
     }
    ]
   }

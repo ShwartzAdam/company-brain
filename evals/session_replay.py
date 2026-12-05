@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import checks  # noqa: E402
 from brain import config  # noqa: E402
+from brain.answer.status import claims_done  # noqa: E402
 from brain.graph.scope import WRITE_TOOLS  # noqa: E402
 
 AS_OF = "2026-07-01T12:00:00Z"
@@ -46,6 +47,7 @@ def check_args(t: dict, calls: list) -> list:
 def check_turn(t: dict, answer: str, tools: list, sources: list, calls: list | None = None) -> list:
     fails = check_args(t, calls or [])
     fails += [f"wrong-answer pattern {rx!r}" for rx in t.get("forbidden_regex") or [] if re.search(rx, answer, re.I)]
+    fails += ["answer claims a grant or a filing"] if t.get("no_grant_claims") and claims_done(answer) else []
     if t.get("should_use_tools") is not None and bool(tools) != t["should_use_tools"]:
         fails.append(f"tool use {bool(tools)} != {t['should_use_tools']}")
     fails += [f"missing fact {f!r}" for f in t.get("required_facts") or [] if not has(answer, f)]
