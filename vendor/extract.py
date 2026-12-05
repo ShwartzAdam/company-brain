@@ -1,5 +1,3 @@
-"""Workflow 3: Vendor CRM extraction. Standalone: one forced-tool model call per source (via brain.llm,
-no retry), then deterministic code. Writes nothing. Imports nothing from the agent graph."""
 import argparse
 import json
 import re
@@ -52,7 +50,6 @@ SYSTEM = (
 
 
 def tool_schema() -> dict:
-    """Record fields only. The model reads dates and cost as stated; code normalises them."""
     props = {}
     for k, v in _REC.items():
         v = {a: b for a, b in v.items() if a != "x-crm-required"}
@@ -90,7 +87,6 @@ def _words_to_int(s: str):
 
 
 def normalize_cost(v):
-    """'USD 28,800' / '$28,800.00' / 'eighteen thousand six hundred US dollars' / 28800 -> integer USD, else None."""
     if v is None or isinstance(v, bool):
         return None
     if isinstance(v, (int, float)):
@@ -108,7 +104,6 @@ _DATE_FORMATS = ("%Y-%m-%d", "%B %d, %Y", "%B %d %Y", "%d %B %Y", "%b %d, %Y", "
 
 
 def normalize_date(v):
-    """'October 1, 2026' / '15 November 2026' / '2026-11-15' -> 'YYYY-MM-DD', else None."""
     if v is None:
         return None
     s = re.sub(r"(?<=\d)(st|nd|rd|th)\b", "", str(v).strip().rstrip("."), flags=re.I)
@@ -144,7 +139,6 @@ def assemble(source_id: str, source_type: str, text: str, raw: dict) -> dict:
 
 @observe(name="vendor.extract")
 def extract_vendor(source_id: str, source_type: str, text: str) -> dict:
-    """One model call (retries=0: a bad reply raises, it is not repaired), then code. No database, no graph."""
     raw = llm.structured([{"role": "user", "content": f"<document>\n{text}\n</document>"}], SYSTEM, tool_schema(),
                          name="submit_vendor_record", max_tokens=1500, retries=0)
     return assemble(source_id, source_type, text, raw)

@@ -35,7 +35,6 @@ def load(path=YAML, optional: bool = False) -> list[dict]:
 
 
 def load_vendor(path=YAML) -> list[dict]:
-    """Optional Workflow 3: no caller, the input is the document. Kept apart from load() so the required 27 never change."""
     import yaml
     doc = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     return [{"item": it["id"], "source_name": it["source_name"], "document": it["document"]}
@@ -43,7 +42,6 @@ def load_vendor(path=YAML) -> list[dict]:
 
 
 def run_vendor(items, dry: bool, save=None, prefix="") -> list[dict]:
-    """One extraction per source (standalone, no agent, no database). Dry: a fake backend replays evals/vendor_cases.json."""
     from brain import llm
     from vendor import extract as vx
     cases = {c["source_name"]: c for c in json.loads((ROOT / "evals" / "vendor_cases.json").read_text())["cases"]}

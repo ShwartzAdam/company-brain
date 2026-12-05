@@ -17,7 +17,6 @@ pytestmark = pytest.mark.skipif(not SRC.exists(), reason="data/ (the dataset cop
 
 
 class Model:
-    """Fake backend: replies with a fixed tool input and counts calls."""
     def __init__(self, reply):
         self.reply, self.calls = reply, 0
 
