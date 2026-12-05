@@ -1,4 +1,3 @@
-"""The replay scorer itself must be right, or the baseline means nothing."""
 import sys
 from pathlib import Path
 

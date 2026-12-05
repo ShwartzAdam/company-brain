@@ -1,14 +1,3 @@
-"""Score a finished run FROM OUTSIDE, after the fact (lesson 11 ex.3): read each turn's trace back through the v2
-API, run trace_checks, and push scores onto the trace. A better check can re-score old runs.
-
-  python evals/score_traces.py evals/results/eval-current-sessions.json        # score + push
-  python evals/score_traces.py evals/results/eval-current-sessions.json --dry  # score, push nothing
-  (any results file written by session_replay.py or webex_replay.py; turns without a trace_id are skipped)
-  python evals/score_traces.py --selftest
-
-Traps handled (lesson 11): name every field group (no `io` = no tool arguments); the API lags writes, so an
-unreadable trace is re-fetched and, if it stays unreadable, reported INVALID, never scored low; a check that does
-not apply publishes no score. Reads Langfuse keys from .env; prints no secrets."""
 import argparse
 import json
 import sys
@@ -23,7 +12,6 @@ FIELDS = "core,basic,io,metadata,usage,model"
 
 
 def fetch(lf, trace_id: str, tries: int = 6, wait: float = 10.0):
-    """-> (observations, verdict, reasons). Re-fetches while the trace is INVALID (still arriving)."""
     obs, v, why = [], "INVALID", ["not fetched"]
     for i in range(tries):
         obs = lf.api.observations.get_many(trace_id=trace_id, fields=FIELDS, limit=200).data
@@ -36,7 +24,6 @@ def fetch(lf, trace_id: str, tries: int = 6, wait: float = 10.0):
 
 
 def score_run(lf, trace_id: str, ok: bool | None, scores: dict, push: bool = True, **fk) -> dict:
-    """One turn. Pushes trace_followable (not when INVALID), turn_pass (when the replay judged it) and each diagnostic."""
     obs, v, why = fetch(lf, trace_id, **fk)
     out = {"trace_id": trace_id, "verdict": v, "reasons": why}
     pushes = {k: float(x) for k, x in (scores or {}).items()}
@@ -85,7 +72,7 @@ def main():
 
 
 def selftest():
-    class Obs:  # one good observation set, no network
+    class Obs:
         data = [{"id": "r", "name": "agent.turn", "start_time": "1", "parent_observation_id": None, "type": "AGENT",
                  "output": "ok", "metadata": {k: "x" for k in tc.ROOT_KEYS} | {"status": "completed", "request_id": "q"}}]
 
@@ -108,7 +95,7 @@ def selftest():
     Obs.data = []
     lf.sent.clear()
     r = score_run(lf, "t2", None, {}, tries=1, wait=0)
-    assert r["verdict"] == "INVALID" and not lf.sent  # unreadable: nothing published, never a zero
+    assert r["verdict"] == "INVALID" and not lf.sent
     print("score_traces selftest ok")
 
 

@@ -1,18 +1,13 @@
-"""Evidence: tool results as the model sees them (shrunk to one budget), and what code reads back out of them
-(sources, row facts, an ambiguous first name). Pure functions, no model and no I/O."""
 import json
 import re
 
-EVIDENCE_CHARS = 12000  # the whole evidence block. 8 whole-document results are about 1400 characters each
+EVIDENCE_CHARS = 12000
 
 
-MIN_ITEM_CHARS = 1500   # no single result is squeezed below this, however many there are
+MIN_ITEM_CHARS = 1500
 
 
 def shrink(result, limit: int = EVIDENCE_CHARS):
-    """-> (result, chars_cut). Cap a tool result near `limit` characters by shortening each row's `text`, never by
-    cutting the JSON string (a cut string once ended mid-`source` and the model cited '[documents/handbook/getting-.]').
-    A shortened row ends with a marker, so the model knows the text is partial."""
     if isinstance(result, str):
         return (result, 0) if len(result) <= limit else (result[:limit] + " ...[truncated]", len(result) - limit)
     if not isinstance(result, list) or len(json.dumps(result)) <= limit:
@@ -32,8 +27,6 @@ def shrink(result, limit: int = EVIDENCE_CHARS):
 
 
 def _drop_repeated_rows(ev: list) -> list:
-    """The same document chunk returned by two searches in one turn is shown once. Each result's share of the budget was split
-    over every row, so repeats shrank every row to a short prefix and cut the facts (S9 t1: 'April 1' was cut off)."""
     seen, out = set(), []
     for e in ev:
         res = e["result"]
@@ -47,7 +40,6 @@ def _drop_repeated_rows(ev: list) -> list:
 
 
 def render_evidence(ev: list) -> tuple[str, int]:
-    """-> (prompt text, characters cut). One budget for the whole block, shared between the results."""
     ev = _drop_repeated_rows(ev)
     each = max(MIN_ITEM_CHARS, EVIDENCE_CHARS // max(1, len(ev)))
     lines, cut = [], 0
@@ -59,7 +51,6 @@ def render_evidence(ev: list) -> tuple[str, int]:
 
 
 def ambiguous_first_name(ev: list):
-    """(name, [(id, full name)...]) when a one-word get_employee query matched more than one employee, else None."""
     for i, e in enumerate(ev):
         q = str((e.get("args") or {}).get("query", "")).strip()
         rows = [r for r in (e["result"] if isinstance(e["result"], list) else []) if isinstance(r, dict) and r.get("employee_id")]
@@ -68,14 +59,12 @@ def ambiguous_first_name(ev: list):
             if any(x["tool"] == "get_employee" and len(found := [r for r in (x["result"] if isinstance(x["result"], list) else [])
                                                                   if isinstance(r, dict) and r.get("employee_id")]) == 1
                    and found[0]["employee_id"] in ids for x in ev[i + 1:]):
-                continue  # a later lookup returned exactly one of the ambiguous people: the model resolved it from the conversation
+                continue
             return q, [(r["employee_id"], r["full_name"]) for r in rows]
     return None
 
 
 def live_evidence(ev: list) -> list:
-    """A failed or rejected call is dropped once a later call of the same tool returned a result: the answer must not
-    say 'could not look it up' about something the retry found."""
     bad = lambda e: isinstance(e["result"], str) and e["result"].startswith(("ERROR:", "REJECTED:"))  # noqa: E731
     return [e for i, e in enumerate(ev) if not (bad(e) and any(x["tool"] == e["tool"] and not bad(x) for x in ev[i + 1:]))]
 
@@ -93,8 +82,6 @@ def sources_of(result) -> list[str]:
 
 
 def row_facts(evidence: list) -> list[str]:
-    """Memory of what the tools returned, written by code: one compact line per database row. Never the
-    model's own prose, so a wrong sentence cannot become a fact. (Top document passages are kept too, so a follow-up needs no new search.)"""
     out = []
     for e in evidence:
         docs = 0
@@ -105,7 +92,7 @@ def row_facts(evidence: list) -> list[str]:
             if src.startswith("db:"):
                 body = ", ".join(f"{k}={v}" for k, v in part.items() if k != "source" and v not in (None, ""))
                 out.append(f"[{src}] {body}"[:240])
-            elif src.startswith("documents/") and part.get("text") and docs < 3:  # top passages, so follow-ups need no new search
+            elif src.startswith("documents/") and part.get("text") and docs < 3:
                 docs += 1
                 out.append(f"[{src}] {part.get('section', '')}: {' '.join(part['text'].split())[:300]}")
     return out

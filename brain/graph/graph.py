@@ -1,6 +1,3 @@
-"""classify -> scope -> gather -> answer, on LangGraph with a SQLite checkpointer.
-Adapted from lesson-10 02-dynamic-tool-loadout/graph.py. The graph reaches tools only through the
-Toolbox (MCP); it never touches the database. Every model call goes through brain/llm.py (complete or structured)."""
 import operator
 import re
 from typing import Annotated, TypedDict, get_args
@@ -33,19 +30,18 @@ _NOW = re.compile(r"\b(right now|currently|at the moment|actually|as of now)\b",
 
 
 class State(TypedDict, total=False):
-    messages: Annotated[list, operator.add]   # whole conversation, survives restarts
+    messages: Annotated[list, operator.add]
     facts: list
     constraints: list
-    rules: list           # typed Rule dicts read by code from documents (not the model's words)
-    handoffs: dict        # idempotency key -> handoff already made in this conversation
-    handoff: dict         # this turn's handoff, if any
+    rules: list
+    handoffs: dict
+    handoff: dict
     handoff_calls: int
-    pending: dict         # request id -> approvals dispatched and not yet released (the durable pause)
-    pause_now: bool       # this turn dispatched approvals: pause after the answer
-    decision: dict        # this turn's typed AccessDecision, built by code
+    pending: dict
+    pause_now: bool
+    decision: dict
     checklist: dict
-    closed: list          # intents of topics the user closed (their raw turns and rows are dropped)
-    # per turn
+    closed: list
     message: str
     plan: dict
     scope: str
@@ -57,21 +53,19 @@ class State(TypedDict, total=False):
     error: str
     status: str
     answer: str
-    fallbacks: list       # silent degradations that fired this turn (classify default plan, gather gave up)
+    fallbacks: list
 
 
-_ROW_FACT = re.compile(r"^(?:" + "|".join(get_args(Intent)) + r"): ")  # lines code wrote from tool rows and document passages
+_ROW_FACT = re.compile(r"^(?:" + "|".join(get_args(Intent)) + r"): ")
 
 
 def _union(old, new, cap: int | None = MAX_FACTS):
-    """Over the cap, the OLDEST tool-row lines go first: the user's own facts (start date, location, amounts) are few and were
-    being pushed out of a long session by row lines (S2 t12 lost 'Israel' and the start date). Constraints use cap=None."""
     out = list(dict.fromkeys([*(old or []), *(new or [])]))
     if not cap or len(out) <= cap:
         return out
     drop = len(out) - cap
     gone = [i for i, f in enumerate(out) if _ROW_FACT.match(f)][:drop]
-    gone += [i for i in range(len(out)) if i not in gone][:drop - len(gone)]  # too few row lines: the oldest of the rest
+    gone += [i for i in range(len(out)) if i not in gone][:drop - len(gone)]
     gone = set(gone)
     return [f for i, f in enumerate(out) if i not in gone]
 
@@ -85,7 +79,6 @@ def _meta(**kw):
 
 
 def _io(inp, out, **kw):
-    """Compact input/output for a node span: what went in and what came out, not the whole state."""
     get_client().update_current_span(input=inp, output=out, metadata=kw or None)
 
 
@@ -100,26 +93,23 @@ async def classify(state: State, config) -> dict:
     fallbacks = []
     try:
         plan = parse_plan(llm.structured(msgs, CLASSIFY_SYSTEM, PLAN_SCHEMA, name="classify", max_tokens=1000))
-    except ValueError as e:  # no valid plan twice: fail open for reads only, and SAY SO in the trace
+    except ValueError as e:
         plan = TurnPlan()
         fallbacks.append("classify_default_plan")
         get_client().update_current_span(level="WARNING", status_message=f"classify fell back to the default plan: {e}"[:300])
-    # A message that only states rules and asks for a nod ("any expansion above 7,500 needs Finance... Got it?") has nothing to
-    # look up. The rule is kept as a constraint, so the first turn that needs the memo reads it (the freeze check below sees it).
     ack = plan.intent == "other" and not plan.requires_tools and bool(plan.relevant_constraints)
     if (not plan.requires_tools and not plan.refuse and plan.intent != "ambiguous" and not ack
             and not state.get("messages") and not state.get("facts")):
-        plan.requires_tools = True  # the prompt says a first question needs a lookup; code enforces it: nothing to answer from
+        plan.requires_tools = True
         fallbacks.append("requires_tools_forced_first_turn")
     if (not plan.requires_tools and not plan.refuse and plan.intent in ("onboarding_status", "ticket_status", "subscription_review")
             and _NOW.search(gate.top_level(state["message"]))):
-        plan.requires_tools = True  # "what is on her checklist right now": rows in the facts are an old snapshot (the planner prompt says so too)
+        plan.requires_tools = True
         fallbacks.append("requires_tools_forced_live_question")
     grounded = list(state.get("facts") or [])
     if (_FREEZE.search(" ".join([state["message"], *(state.get("constraints") or []), *plan.relevant_constraints]))
             and not plan.refuse and plan.intent != "ambiguous" and not ack and "search_documents" in LOADOUTS.get(plan.intent, ("", ()))[1]
             and not state.get("rules") and not any("saas_renewal_freeze" in f or f == FREEZE_NOTE for f in grounded)):
-        # a freeze the user mentions is a label until the memo is read; code makes the model read it once per conversation
         plan.requires_tools = True
         plan.lookups_needed = [*plan.lookups_needed, "what the Q3 SaaS renewal freeze memo says: its threshold and who must approve"]
         fallbacks.append("freeze_memo_lookup_forced")
@@ -128,11 +118,11 @@ async def classify(state: State, config) -> dict:
          "system": plan.system_name, "subject": plan.subject_name, "closes_topic": plan.closes_topic, "refuse": plan.refuse},
         classify_fallback="classify_default_plan" in fallbacks)
     facts, closed = grounded, [c for c in state.get("closed") or [] if c != plan.intent]
-    if plan.closes_topic:  # the model proposes, code applies: drop the last topic's rows, keep one decision line
+    if plan.closes_topic:
         prev = next((m.get("intent") for m in reversed(state.get("messages") or []) if m["role"] == "user"), None)
         if prev and prev != plan.intent:
             gone = [f for f in facts if f.startswith(f"{prev}: ")]
-            ids = set(re.findall(r"\[db:\w+/(\w+)\]", " ".join(gone)))  # the dropped rows' own ids only
+            ids = set(re.findall(r"\[db:\w+/(\w+)\]", " ".join(gone)))
             facts = [f for f in facts if f not in gone and not (ids and not f.startswith("decision:")
                                                                    and any(i in f for i in ids))]
             closed.append(prev)
@@ -157,9 +147,6 @@ _PRONOUN = re.compile(r"\b(her|his|she|he|their|they|them)\b", re.I)
 
 
 def _search_query(state) -> str:
-    """The planned query when classify wrote one (a focused phrase for the document search, lesson 7), else the user's own
-    words. A pronoun ('her offer letter') names nobody to a search engine, so the person most recently seen in this
-    conversation (a database row, never the model's prose) is put in front of the user's words."""
     planned = str((state.get("plan") or {}).get("search_query") or "").strip()[:200]
     if planned and not _PRONOUN.search(planned):
         return planned
@@ -173,8 +160,6 @@ def _rule_lines(state) -> list[str]:
 
 
 def memory_lines(state) -> list[str]:
-    """Decisions and unresolved work, written by code from durable state (handoffs made, approvals still waiting), never
-    from the model's prose, and recomputed each turn so a released approval stops being 'unresolved'."""
     out = [f"Decision (recorded by code): a {h['system']} access request for {h['subject_employee_id']} was handed to the Webex "
            f"workflow; it is pending, not filed, approved or granted." for h in (state.get("handoffs") or {}).values()]
     out += [f"Unresolved: approvals {', '.join(p.get('approval_ids') or [])} for {p['employee_id']} ({p['system']}) are still waiting."
@@ -210,31 +195,31 @@ async def gather(state: State, config) -> dict:
             continue
         if act.get("done") or not act.get("tool"):
             made = sum(1 for t in log if not t.get("rejected") and not t.get("failed"))
-            if needed and made < min(len(needed), 3) and not nudged:  # one bounded refinement, never a search-until-found loop
+            if needed and made < min(len(needed), 3) and not nudged:
                 nudged = True
                 ev.append({"tool": "(planner)", "args": {}, "result": f"NOT DONE: the question still needs {needed}"})
                 continue
             break
         name, args = act["tool"], act.get("args") or {}
-        if name not in visible or name not in box.specs:  # defence in depth: the executor enforces scope
+        if name not in visible or name not in box.specs:
             log.append({"tool": name, "rejected": True})
             ev.append({"tool": name, "args": args, "result": "REJECTED: tool not visible this turn"})
             continue
         gap = box.missing_args(name, args)
-        if gap:  # tell the model once, do not crash the turn on a bad call
+        if gap:
             log.append({"tool": name, "rejected": True})
             ev.append({"tool": name, "args": args, "result": f"REJECTED: missing required argument(s) {gap}"})
             continue
-        if any(e["tool"] == name and e["args"] == args for e in ev):  # a repeat call means the model is looping
+        if any(e["tool"] == name and e["args"] == args for e in ev):
             break
         try:
-            res = await box.call(name, args)  # the tool.<name> span is opened inside Toolbox.call
+            res = await box.call(name, args)
         except Exception as e:  # noqa: BLE001  one failed tool must not throw away what was already gathered
             failures += 1
             fallbacks.append(f"tool_failed:{name}")
             log.append({"tool": name, "args": args, "failed": True})
             ev.append({"tool": name, "args": args, "result": f"ERROR: {name} failed ({str(e)[:200]}). Say this could not be looked up."})
-            if failures >= 2:  # a second failure: give up, the turn is failed
+            if failures >= 2:
                 error = f"{name} failed: {e}"
                 break
             continue
@@ -247,7 +232,6 @@ async def gather(state: State, config) -> dict:
             and not any(t["tool"] == "search_documents" and not t.get("rejected") and not t.get("failed") for t in log)
             and (plan.intent == "policy_question" or any(_DOC_WORDS.search(x) for x in needed)
                  or _DOC_WORDS.search(gate.top_level(state["message"])))):
-        # code enforces what classify asked for: a question that needs a document is not answered without a search
         args = {"query": _search_query(state)}
         fallbacks.append("forced_document_search")
         try:
@@ -262,13 +246,10 @@ async def gather(state: State, config) -> dict:
     record_tool = {"onboarding_status": "list_onboarding_tasks", "ticket_status": "list_employee_tickets"}.get(plan.intent)
     if (plan.requires_tools and record_tool and record_tool in visible and not error
             and not any(t["tool"] == record_tool and not t.get("rejected") and not t.get("failed") for t in log)):
-        # a question about one person's tasks or tickets is answered from that table, not from a pasted email or an earlier turn
-        # (S9 t3 answered "IT handles the rest" while OT005, the Webex licence, was blocked and never fetched in 2 of 3 runs;
-        # S2 t4 never fetched the ticket)
         ids = {r["employee_id"] for e in ev if e["tool"] == "get_employee" and isinstance(e["result"], list)
                for r in e["result"] if isinstance(r, dict) and r.get("employee_id")}
         if not ids and re.search(r"\b(my|me|i|i'm)\b", state["message"], re.I):
-            ids = {box.caller_id}  # 'my licences': the caller, supplied by the application
+            ids = {box.caller_id}
         if len(ids) == 1:
             args = {"employee_id": ids.pop()}
             fallbacks.append(f"forced_{record_tool}")
@@ -281,7 +262,7 @@ async def gather(state: State, config) -> dict:
                 fallbacks.append(f"tool_failed:{record_tool}")
                 log.append({"tool": record_tool, "args": args, "failed": True})
     if ("freeze_memo_lookup_forced" in fallbacks and "search_documents" in visible and not error
-            and not any("saas_renewal_freeze" in x for x in srcs)):  # the forced search may have used the planner's phrase and missed the memo
+            and not any("saas_renewal_freeze" in x for x in srcs)):
         args = {"query": "Q3 SaaS renewal freeze approval threshold", "corpus": "internal_memos"}
         try:
             res = await box.call("search_documents", args)
@@ -292,7 +273,7 @@ async def gather(state: State, config) -> dict:
             fallbacks.append("tool_failed:search_documents")
             log.append({"tool": "search_documents", "args": args, "failed": True})
     if (plan.intent == "access_request" and plan.system_name.strip() and "search_documents" in visible and not error
-            and not any("it_kb" in x for x in srcs)):  # #13: the login article is not reliably ranked; one targeted search
+            and not any("it_kb" in x for x in srcs)):
         args = {"query": f"{plan.system_name} license login account not licensed", "corpus": "it_kb"}
         try:
             res = await box.call("search_documents", args)
@@ -320,14 +301,12 @@ def after_gather(state: State) -> str:
 
 @_node("rearm")
 async def rearm(state: State, config) -> dict:
-    """The plan said a lookup was needed and none ran: widen to every READ tool, once. Never adds a write."""
     wide = widen_reads(state["visible"])
     _io({"visible_tools": state["visible"], "reason": "plan required a lookup and none ran"}, {"visible_tools": wide})
     return {"visible": wide, "rearmed": True}
 
 
 def _employees(state: State) -> dict:
-    """id -> full name for every employee row this conversation has seen (facts and this turn's evidence)."""
     seen = {}
     for f in state.get("facts") or []:
         m = re.search(r"\[db:employees/(E\d+)\].*?full_name=([^,]+)", f)
@@ -342,22 +321,15 @@ def _employees(state: State) -> dict:
 
 @_node("handoff")
 async def handoff(state: State, config) -> dict:
-    """Maya proposes, never files. On an explicit ask to act, code builds ONE typed handoff for the Webex side.
-    The subject is matched by exact full name against employees already seen, so Maya Cohen is never Maya Rosen."""
     plan = TurnPlan(**state["plan"])
     cfg = config["configurable"]
     caller = cfg["toolbox"].caller_id
-    # consent: an explicit go-ahead in the caller's own current words, or the caller asking for themselves while
-    # no "do not file" rule is in force (that escalates to humans and grants nothing). Both are regex heuristics.
     me = _employees(state).get(caller, "").lower()
     subj = plan.subject_name.strip()
-    # the planner's subject_name is free text ("user", "caller", "new hire in Customer Success"). It names the caller
-    # (or nobody) when it is empty, one of those generic words, or the caller's own name or id. Anything else is a
-    # name: resolved case-insensitively against real employees, so "rachel stein" is Rachel, never the caller.
     about_me = (not subj or bool(_GENERIC_SUBJECT.search(subj)) or subj.lower() in (me, caller.lower()))
     mine = (about_me and gate.self_request(state["message"]) and not gate.blocks_filing(state.get("constraints")))
     explicit = gate.consent_from_message(state["message"])
-    if plan.intent == "access_request":  # why a write may or may not follow, visible without reading the regexes
+    if plan.intent == "access_request":
         with get_client().start_as_current_observation(name="consent_decision", as_type="guardrail",
                                                         input={"top_level_text": gate.top_level(state["message"])[:300]}) as sp:
             sp.update(output={"consent": bool(explicit or mine), "explicit_go_ahead": explicit, "self_request": mine,
@@ -369,11 +341,9 @@ async def handoff(state: State, config) -> dict:
         return {"handoff": None}
     seen = _employees(state)
     if not about_me and not any(n.lower() == subj.lower() for n in seen.values()):
-        # the caller named someone no earlier lookup returned: code resolves them (exact full name), never the model
         for r in await cfg["toolbox"].call("get_employee", {"query": subj}):
             if isinstance(r, dict) and r.get("employee_id"):
                 seen[r["employee_id"]] = r["full_name"]
-    # about the caller only when they say so themselves ("I need Webex ... go ahead and file it"); a bare "go ahead" names nobody
     ids = ([caller] if gate.self_request(state["message"]) else []) if about_me else [
         i for i, n in seen.items() if n.lower() == subj.lower()]
     if len(ids) != 1 or not plan.system_name.strip():
@@ -386,7 +356,7 @@ async def handoff(state: State, config) -> dict:
                      idempotency_key=make_key(ids[0], plan.system_name, cfg["thread_id"]))
     made, calls = dict(state.get("handoffs") or {}), state.get("handoff_calls") or 0
     pend, pause_now = dict(state.get("pending") or {}), False
-    if h.idempotency_key not in made:  # a replay never reaches the port a second time
+    if h.idempotency_key not in made:
         with get_client().start_as_current_observation(name="approval_transition", as_type="span",
                                                         input={"handoff": h.model_dump()}) as sp:
             res = await cfg["webex_port"].request_access(h)
@@ -401,7 +371,7 @@ async def handoff(state: State, config) -> dict:
         {"handoff_made": True, "replayed": h.idempotency_key in (state.get("handoffs") or {}), "pause": pause_now}, handoff_calls=calls)
     dec = made[h.idempotency_key]["result"].get("decision")
     ev, srcs = list(state.get("evidence") or []), list(state.get("sources") or [])
-    if dec and dec.get("observed_facts"):  # what the workflow read is evidence too, so every citation is traceable
+    if dec and dec.get("observed_facts"):
         rows = [{"source": f["source"], "text": f["text"]} for f in dec["observed_facts"]]
         ev.append({"tool": "webex_workflow", "args": {"subject": h.subject_employee_id, "system": h.system}, "result": rows})
         srcs = sorted(set(srcs) | {r["source"] for r in rows})
@@ -414,12 +384,12 @@ async def answer(state: State, config) -> dict:
     plan = TurnPlan(**state["plan"])
     evid = live_evidence(state["evidence"])
     amb = ambiguous_first_name(evid)
-    rules = {r["name"]: r for r in [*(state.get("rules") or []), *extract_rules(evid)]}  # newest reading of a rule wins
+    rules = {r["name"]: r for r in [*(state.get("rules") or []), *extract_rules(evid)]}
     state = {**state, "rules": list(rules.values())}
     fallbacks = list(state.get("fallbacks") or [])
     status = final_status(error=bool(state["error"]), clarify=plan.intent == "ambiguous", refuse=plan.refuse,
                           action_unreleased=plan.intent == "access_request")
-    if amb:  # a first name that matches several employees is never resolved by the model
+    if amb:
         status = final_status(error=False, clarify=True, refuse=False, action_unreleased=False)
         text = f"Which {amb[0]} do you mean: " + " or ".join(f"{n} ({i})" for i, n in amb[1]) + "? Please give the full name or employee id."
     elif plan.intent == "ambiguous":
@@ -454,31 +424,29 @@ async def answer(state: State, config) -> dict:
             _meta(citations_dropped=dropped)
     h = state.get("handoff")
     if not answer_agrees(status, text):
-        bad = claims_done(text)  # drop only the sentences that claim an action; keep the rest of the answer
+        bad = claims_done(text)
         get_client().update_current_span(level="WARNING", status_message="answer disagreed with status: offending sentences dropped by code")
         _meta(guard_rewrote_answer=True, original_answer=text[:400], guard_dropped=bad)
         text = " ".join(x for x in re.split(r"(?<=[.!?])\s+", text) if x not in bad).strip()
         text = (text + " " if text else "") + "I have not filed or granted anything; that needs the recorded approvals first."
     if plan.intent != "ambiguous" and status != "failed":
-        text, typed = ground(text, allowed)  # code attaches the source to each sentence naming an id the evidence holds; same `allowed` as clean_citations
+        text, typed = ground(text, allowed)
         added = [x for c in typed.claims for x in c.added_by_code]
         if added or typed.uncited:
             _meta(citations_added_by_code=added, uncited_claims=typed.uncited[:5])
-    if h and "pending" not in text.lower():  # the application, not the model, guarantees the honest outcome
+    if h and "pending" not in text.lower():
         text += f" The {h['system']} access request for {h['subject_employee_id']} is pending; it is not filed, approved or in effect yet."
     dec = state.get("decision")
-    if dec:  # the typed AccessDecision is built by code; its rendering is appended verbatim to the model's prose
+    if dec:
         d = AccessDecision(**dec)
         status = d.status
         text += " " + d.render()
     blocked = [i for i in (checklist.build(evid) or checklist.OnboardingChecklist(employee_id="", items=[], status="pending")).items
                if i.status == "blocked"]
-    if blocked and "blocked" not in text.lower():  # the table says something is blocked and the model left it out: code adds it
+    if blocked and "blocked" not in text.lower():
         text += " Blocked in the onboarding table: " + "; ".join(
             f"{i.label.rstrip('.')} ({i.task_id}): {i.blocked_reason}" + "".join(f" [{c}]" for c in i.citations) for i in blocked) + "."
     _io({"evidence_items": len(evid), "handoff": bool(h)}, {"answer": text[:400], "status": status})
-    # Facts carried to the next turn are written by code: one line per tool row (row_facts) and FREEZE_NOTE once the memo
-    # was actually returned. The assistant's own sentences are never stored, so a wrong answer cannot become a fact.
     cl = checklist.build(evid)
     return {"answer": text, "status": status, "fallbacks": fallbacks, "checklist": cl.model_dump() if cl else None, "facts": _union(state.get("facts"), [*(FREEZE_NOTE for _ in [0] if any("saas_renewal_freeze" in x for e in evid for x in sources_of(e["result"]))),
                                                   *(f"{plan.intent}: {f}" for f in row_facts(evid))]), "rules": state["rules"],
@@ -487,9 +455,6 @@ async def answer(state: State, config) -> dict:
 
 
 async def pause(state: State, config) -> dict:
-    """The durable pause (lesson 9). Approvals were dispatched this turn: persist and stop here. Whatever value
-    resumes this node is ignored: only the approval rows, re-read through MCP, decide whether anything is released.
-    The interrupt is an exception to the tracer, which would mark this span ERROR; a pause is a normal outcome."""
     if not state.get("pause_now"):
         with get_client().start_as_current_observation(name="pause", as_type="span", input={"pause_now": False}) as sp:
             sp.update(output={"paused": False})

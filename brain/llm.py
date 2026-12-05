@@ -1,4 +1,3 @@
-"""The only module that talks to Bedrock. A provider swap touches this file."""
 import json
 import re
 
@@ -8,7 +7,7 @@ from langfuse import get_client, observe
 
 from brain import config
 
-_backend = None  # tests install a fake via set_backend()
+_backend = None
 MAX_RETRY_TOKENS = 4000
 
 
@@ -32,7 +31,6 @@ class BedrockBackend:
         return r["output"]["message"]["content"][0]["text"]
 
     def structured(self, messages, system, name, schema, max_tokens, temperature):
-        """Forced tool call (lesson 3/7): the model must answer with arguments for one tool whose schema we set."""
         r = self._c.converse(
             modelId=config.MODEL_ID,
             system=[{"text": system}] if system else [],
@@ -71,7 +69,6 @@ def _get():
 
 @observe(as_type="generation", name="llm.complete", capture_input=False, capture_output=False)
 def complete(messages: list[dict], system: str = "", max_tokens: int = 1000, temperature: float = 0.2) -> str:
-    """messages: [{"role": "user"|"assistant", "content": str}]. Traced as a Langfuse generation."""
     b = _get()
     out = b.complete(messages, system, max_tokens, temperature)
     usage = getattr(b, "last_usage", None)
@@ -92,15 +89,12 @@ def _json_from_text(text: str) -> dict:
 @observe(as_type="generation", name="llm.structured", capture_input=False, capture_output=False)
 def structured(messages: list[dict], system: str, schema: dict, name: str = "result", max_tokens: int = 500,
                temperature: float = 0.0, retries: int = 2) -> dict:
-    """Schema-valid JSON or ValueError. Bedrock: forced tool call. A backend without `structured` (the test
-    fakes) answers through complete() and the JSON is pulled from its text; the schema check is the same."""
     b, last = _get(), None
     for attempt in range(retries + 1):
-        # A forced call cut off by the token cap comes back as `malformed_tool_use`, so each retry doubles the room.
         room = min(MAX_RETRY_TOKENS, max_tokens * 2 ** attempt)
         try:
             if hasattr(b, "structured"):
-                out = b.structured(messages, system, name, schema, room, min(0.3, temperature + 0.15 * attempt))  # a little warmer each retry (max 0.3), so the same bad output is less likely to repeat
+                out = b.structured(messages, system, name, schema, room, min(0.3, temperature + 0.15 * attempt))
             else:
                 out = _json_from_text(b.complete(messages, system, max_tokens, temperature))
             jsonschema.validate(out, schema)
@@ -110,9 +104,8 @@ def structured(messages: list[dict], system: str, schema: dict, name: str = "res
                 model_parameters={"max_tokens": max_tokens, "temperature": temperature, "forced_tool": name},
                 usage_details=getattr(b, "last_usage", None))
             return out
-        except (ValueError, jsonschema.ValidationError) as e:  # retry only output problems, not API errors
+        except (ValueError, jsonschema.ValidationError) as e:
             last = e
-    # a failed call is still a generation a reader must be able to see: named, with model, usage and the reason
     get_client().update_current_generation(
         name=f"llm.structured:{name}", level="ERROR", status_message=f"no valid {name}: {str(last)[:300]}",
         metadata={"attempts": retries + 1}, input=[{"role": "system", "content": system}] + messages, model=config.MODEL_ID,

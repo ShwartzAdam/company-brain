@@ -1,5 +1,3 @@
-"""The graph's only way to reach tools: an MCP session. Never imports server/ (db, tools, retrieval).
-caller_id is injected here from the application's argument, whatever the model wrote."""
 import asyncio
 import contextlib
 import json
@@ -15,14 +13,13 @@ from brain import config
 class Toolbox:
     def __init__(self, session: ClientSession, caller_id: str):
         self.s, self.caller_id, self.specs = session, caller_id, {}
-        self.ctx: dict = {}   # as_of, conversation_id: set by the application per turn, never by the model
+        self.ctx: dict = {}
 
     async def load(self) -> "Toolbox":
         self.specs = {t.name: t for t in (await self.s.list_tools()).tools}
         return self
 
     def describe(self, names: list[str]) -> str:
-        """Prompt text for the visible tools only; caller_id is hidden from the model."""
         out = []
         for n in names:
             t = self.specs.get(n)
@@ -35,28 +32,26 @@ class Toolbox:
         return "\n".join(out)
 
     def missing_args(self, name: str, args: dict) -> list[str]:
-        """Required arguments the application does not inject itself and the model left out."""
         sch = self.specs[name].inputSchema
         auto = {"caller_id", "as_of", "conversation_id"}
         return [k for k in sch.get("required") or [] if k not in auto and (args or {}).get(k) in (None, "")]
 
     async def call(self, name: str, args: dict):
-        args = {k: v for k, v in (args or {}).items() if v is not None}  # a model's explicit nulls mean 'not given'
+        args = {k: v for k, v in (args or {}).items() if v is not None}
         props = self.specs[name].inputSchema.get("properties") or {}
         if "caller_id" in props:
             args["caller_id"] = self.caller_id
-        for k in ("as_of", "conversation_id"):  # overwrite whatever the model wrote
+        for k in ("as_of", "conversation_id"):
             if k in props and k in self.ctx:
                 args[k] = self.ctx[k]
         lf = get_client()
         meta = {"request_id": self.ctx.get("request_id")}
-        shown = {k: ("<redacted>" if "token" in k else v) for k, v in args.items()}  # a consent token never enters a trace
+        shown = {k: ("<redacted>" if "token" in k else v) for k, v in args.items()}
         with lf.start_as_current_observation(name=f"tool.{name}", as_type="tool", input={"args": shown},
                                              metadata={**meta, "caller_id": self.caller_id}) as sp:
-            # the server reads these and opens server.<tool> under THIS span, in the same trace
             meta |= {"trace_id": lf.get_current_trace_id(), "parent_span_id": lf.get_current_observation_id()}
             try:
-                res = await asyncio.wait_for(  # the session's own read timeout is the second line of defence
+                res = await asyncio.wait_for(
                     self.s.call_tool(name, args, meta={k: v for k, v in meta.items() if v},
                                      read_timeout_seconds=timedelta(seconds=config.TOOL_TIMEOUT_S + 5)),
                     config.TOOL_TIMEOUT_S)

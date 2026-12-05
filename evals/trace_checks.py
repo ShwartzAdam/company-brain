@@ -1,13 +1,3 @@
-"""Is this trace followable without reading the code? Pure functions over one trace's observations (Langfuse v2
-rows or plain dicts), so the same checks run offline on a fixture and live on a fetched trace.
-
-verdict(obs) -> ("PASS" | "FAIL" | "INVALID", [reasons])
-  INVALID = the evidence is not all readable yet (no root, or the root has no status): re-fetch, never score it low.
-
-What a reader must find (spec 3.3 / M5): classify -> scope -> tools -> answer in order; caller, group, scope, tool
-sequence, terminal status, request id on the root; the same request id on every tool span and on the server's span
-for it; a server span for every write; model + usage on every generation; a silent fallback flagged; Maya's scope
-never holding a write; a resume trace that names the request it resumes."""
 import json
 import sys
 from pathlib import Path
@@ -19,7 +9,6 @@ from brain.answer.status import STATUSES, answer_agrees  # noqa: E402
 ROOT_KEYS = ("caller_id", "caller_group", "request_id", "as_of", "case_id", "turn", "scope", "intent",
              "visible_tools", "tool_sequence", "status")
 RESUME_KEYS = ("caller_id", "request_id", "resume_of", "status")
-# a write may only follow the step that justifies it
 WRITE_ORDER = ["record_consent", "create_access_request", "request_approval", "release_access"]
 
 
@@ -46,8 +35,6 @@ def _t(o):
 
 
 def write_order(names: list[str]):
-    """None when no write ran. Otherwise every write has its predecessors before it, and a release has a read_approval
-    before it. Judged on the spans in start order, so workflow calls (not just gather's) are covered."""
     ran = [n for n in names if n in WRITE_ORDER]
     if not ran:
         return None
@@ -84,7 +71,7 @@ def verdict(obs) -> tuple[str, list[str]]:
     rid = rm.get("request_id")
     names = [g(o, "name") for o in obs]
 
-    if not resume:  # classify -> scope -> (gather|handoff) -> answer, in start order
+    if not resume:
         order = [n for n in names if n in ("classify", "scope", "gather", "handoff", "answer")]
         want = ["classify", "answer"] if rm.get("intent") == "ambiguous" else ["classify", "scope", "answer"]
         pos = [order.index(n) if n in order else -1 for n in want]
@@ -119,7 +106,7 @@ def verdict(obs) -> tuple[str, list[str]]:
             if not g(o, "model"):
                 f.append(f"generation {g(o, 'name')} has no model")
             if str(g(o, "level")).endswith("ERROR"):
-                continue  # a failed call carries its reason, and Bedrock reports no usage for a malformed tool call
+                continue
             if not (u.get("total") or u.get("input")):
                 f.append(f"generation {g(o, 'name')} has no usage")
     cls = next((o for o in obs if g(o, "name") == "classify"), None)
@@ -132,7 +119,6 @@ def verdict(obs) -> tuple[str, list[str]]:
 
 
 def summary(obs) -> str:
-    """One line a human can read first: who, what, which tools, where it ended."""
     r = next((o for o in obs if not g(o, "parent_observation_id")), None)
     m = meta(r) if r is not None else {}
     return (f"{m.get('caller_id')}/{m.get('caller_group')} {m.get('scope')}:{m.get('intent')} "

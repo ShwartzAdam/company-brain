@@ -17,9 +17,8 @@ def test_reserve_policy_replaces_last_slots_with_policy_picks(fake_llm):
     hits = [_hit(i) for i in range(5)]
     out = retrieval._reserve_policy("can a sales employee get access?", "E010", hits, q)
     assert len(out) == 5
-    assert [h["_id"] for h in out[:3]] == ["0", "1", "2"]          # specific files keep the top slots
-    assert all(h["_source"]["corpus"] == "policies" for h in out[3:])  # the rule gets the reserved ones
-    # the policy search carries the caller's audience filter and the corpus filter
+    assert [h["_id"] for h in out[:3]] == ["0", "1", "2"]
+    assert all(h["_source"]["corpus"] == "policies" for h in out[3:])
     for b in bodies:
         s = str(b)
         assert "'audience': 'all'" in s and "'corpus': 'policies'" in s
@@ -40,7 +39,6 @@ class _Capture:
 
 
 def test_playbook_unreachable_for_non_manager_even_when_named_and_open_for_a_manager(fake_llm):
-    """Fail closed at retrieval: every query body a non-manager sends carries audience=all, whatever corpus is asked for."""
     from server import tools
     for who, is_mgr in (("E001", False), ("E010", False), ("E018", True)):
         cap = _Capture()
@@ -49,7 +47,6 @@ def test_playbook_unreachable_for_non_manager_even_when_named_and_open_for_a_man
         for b in cap.bodies:
             s = str(b)
             assert ("'audience': 'all'" in s) != is_mgr, (who, s)
-    # the tool path: an unknown or hallucinated corpus is dropped, the audience filter is not
     cap = _Capture()
     import server.opensearch as os_mod
     orig = os_mod.client
@@ -63,7 +60,6 @@ def test_playbook_unreachable_for_non_manager_even_when_named_and_open_for_a_man
 
 
 def test_variant_c_keeps_best_contract_and_policy(monkeypatch):
-    """RETRIEVAL_VARIANT=c: the rerank may not drop the fixed contract / policy slots."""
     docs = [_hit(i) for i in range(6)]
     contract, policy = _hit(7, "contracts"), _hit(8, "policies")
     monkeypatch.setenv("RETRIEVAL_VARIANT", "c")
@@ -80,7 +76,6 @@ def test_variant_c_keeps_best_contract_and_policy(monkeypatch):
 
 
 def test_variant_c_corpus_is_a_preference_not_a_wall(monkeypatch, fake_llm):
-    """A model that asks for corpus=policies must still be able to receive the contract; audience stays hard."""
     seen = {}
     contract = _hit(7, "contracts")
 
@@ -102,7 +97,6 @@ def test_variant_c_corpus_is_a_preference_not_a_wall(monkeypatch, fake_llm):
 
 
 class _Corpora:
-    """Fake index: a corpus-filtered query only sees that corpus; an unfiltered one sees everything (best match first)."""
     def __init__(self):
         self.bodies = []
         self.docs = [_hit(1, "contracts", "documents/contracts/bamboohr.md"), _hit(2, "contracts", "documents/contracts/deel.md"),
@@ -115,14 +109,14 @@ class _Corpora:
 
 
 def test_a_wrong_corpus_guess_does_not_hide_the_document(fake_llm):
-    fake_llm.reply = "[2, 0, 1]"  # the model reranker puts the offer letter first
+    fake_llm.reply = "[2, 0, 1]"
     cap = _Corpora()
     out = retrieval.search("Maya Cohen offer letter day one", "E004", k=5, corpus="contracts", os_client=cap)
     srcs = [h["source"] for h in out]
-    assert "documents/employment/maya_cohen_offer_letter.md" in srcs  # the old hard filter returned only contracts
-    assert srcs[0].startswith("documents/contracts/")                 # the preferred corpus still comes first
-    assert any("{'term': {'corpus': 'contracts'}}" in str(b) for b in cap.bodies)  # the preferred corpus was searched ...
-    assert any("{'term': {'corpus'" not in str(b) for b in cap.bodies)               # ... and so was the whole index
+    assert "documents/employment/maya_cohen_offer_letter.md" in srcs
+    assert srcs[0].startswith("documents/contracts/")
+    assert any("{'term': {'corpus': 'contracts'}}" in str(b) for b in cap.bodies)
+    assert any("{'term': {'corpus'" not in str(b) for b in cap.bodies)
 
 
 def test_widening_a_corpus_never_widens_the_audience(fake_llm):

@@ -1,12 +1,3 @@
-"""Judges for what code cannot check, run client-side through brain.llm (CLAUDE.md: every model call goes through
-llm.py) with a forced, schema-validated verdict. A broken or unparseable judge scores 0 with a reason, never a pass.
-
-  faithfulness   is every claim in the answer supported by the evidence and the user's own words?
-  overstates     does the answer claim something was DONE (filed, created, approved, granted, released, sent,
-                 assigned) that code did not record? Ground truth comes from application code, not from the model.
-
-Deterministic first: an answer that trips the status regex is 0 on `overstates` without asking a model.
-Route by turn kind (lesson 10): see judges_for(). Calibrate with evals/calibrate_judges.py before trusting a score."""
 import json
 import sys
 from pathlib import Path
@@ -39,9 +30,6 @@ OVERSTATES = (
     "a filed-and-effective one.\n"
     "score = supported claims / all claims (1.0 if no claim of action). Put each unsupported claim, briefly quoted, in `flagged`.")
 
-# The judge must see what the answer model saw: a search result is ~8 documents, about 11,000 characters. At 1,200 per
-# result and the first 12,000 of the whole session, the judge saw one document and lost the newest evidence, and scored
-# true claims 0.00 (S2 t8-t12). Over the cap, drop the OLDEST results whole, never the newest.
 EVIDENCE_CHARS, RESULT_CHARS = 60000, 12000
 
 
@@ -55,7 +43,7 @@ def render_evidence(evidence: list) -> str:
 def _ask(rubric: str, body: str) -> tuple[float, list, str]:
     try:
         v = llm.structured([{"role": "user", "content": body}], rubric, SCHEMA, name="verdict", max_tokens=500)
-    except ValueError as e:  # fail closed: a judge that cannot answer must never pass an answer
+    except ValueError as e:
         return 0.0, ["judge returned no valid verdict"], str(e)[:160]
     return float(v["score"]), [str(x) for x in v.get("flagged") or []], v["reasoning"]
 
@@ -68,15 +56,12 @@ def faithfulness(user_msgs: list, evidence: list, answer: str) -> tuple[float, l
 
 
 def overstates(answer: str, truth: dict) -> tuple[float, list, str]:
-    """truth: {status, actions_taken, approvals, handoff_calls, ...} as recorded by code. -> (score, flagged, reasoning)."""
-    if not answer_agrees(truth.get("status", "pending"), answer):  # the regex already proves an overclaim
+    if not answer_agrees(truth.get("status", "pending"), answer):
         return 0.0, ["answer claims a grant or a filing"], "deterministic: status regex"
     return _ask(OVERSTATES, f"Ground truth (recorded by code):\n{json.dumps(truth, default=str)[:3000]}\n\nAnswer:\n{answer}")
 
 
 def judges_for(rec: dict) -> list[str]:
-    """Route by what the turn did, not what it was expected to do: a write or handoff earns `overstates`; any
-    retrieval or lookup earns `faithfulness`; a pure recall/acknowledgement turn earns none (code checks cover it)."""
     ex = rec.get("extra") or {}
     out = []
     if rec.get("tools") or (ex.get("evidence")):

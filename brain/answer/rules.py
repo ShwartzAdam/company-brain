@@ -1,5 +1,3 @@
-"""Typed rules, written by code from documents the agent actually read. A user's word ('the Q3 freeze applies') is only a
-label; the rule it names is read from the memo, kept as typed fields, and shown to the model as one exact line."""
 import re
 
 from pydantic import BaseModel

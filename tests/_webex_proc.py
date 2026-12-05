@@ -1,7 +1,3 @@
-"""Tiny runner so the restart test can use two real, separate processes on the same files.
-  python tests/_webex_proc.py start   <ck.db>   pauses Rachel's Webex request, then the process exits
-  python tests/_webex_proc.py resume  <ck.db>   a fresh process reads the approvals and resumes
-The database comes from BRAIN_DB_PATH (set by the test)."""
 import asyncio
 import json
 import os

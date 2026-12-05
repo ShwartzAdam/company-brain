@@ -1,7 +1,3 @@
-"""Step 0 check: prove each external service works before building on it.
-
-Run: python scripts/check_services.py   (reads .env; prints PASS/FAIL per service, never secrets)
-"""
 import json
 import os
 import sys
@@ -17,7 +13,7 @@ def check(name):
     def wrap(fn):
         try:
             results[name] = ("PASS", fn())
-        except Exception as e:  # report the failure, keep going
+        except Exception as e:
             results[name] = ("FAIL", f"{type(e).__name__}: {str(e)[:160]}")
         return fn
     return wrap

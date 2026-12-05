@@ -1,5 +1,3 @@
-"""handle_turn: the one entry point (tests, CLI and eval all call it). Caller identity, group, thread and
-clock are arguments, never read from message text or the real clock."""
 import asyncio
 import json
 from dataclasses import dataclass, field
@@ -25,7 +23,7 @@ class TurnResult:
     request_id: str
     error: str = ""
     extra: dict = field(default_factory=dict)
-    trace_id: str = ""   # the Langfuse trace of this turn: the id the submission index lists
+    trace_id: str = ""
 
 
 FAILED_ANSWER = "I couldn't finish this request because of an internal error or timeout, so nothing was done. Please try again."
@@ -33,8 +31,6 @@ CHECKPOINT_DB = config.ROOT / "state" / "agent.db"
 
 
 def digest(out: dict, limit: int = 1500) -> dict:
-    """What the agent DID, copied onto the root so one object tells the story (and a Langfuse-side judge can read it).
-    Truncated, so strictly worse evidence than the trace's own tool spans."""
     return {"intent": out["plan"]["intent"], "requires_tools": out["plan"].get("requires_tools"),
             "tools_available": out["visible"],
             "state": {"facts": (out.get("facts") or [])[-12:], "constraints": out.get("constraints") or []},
@@ -59,11 +55,11 @@ async def ahandle_turn(caller_id: str, caller_group: str, thread_id: str, messag
         async def run(box):
             cfg["configurable"]["toolbox"] = box
             cfg["configurable"]["webex_port"] = webex_port or WebexWorkflow(box)
-            box.ctx = {"as_of": as_of, "conversation_id": thread_id, "request_id": request_id}  # application-set, never the model
+            box.ctx = {"as_of": as_of, "conversation_id": thread_id, "request_id": request_id}
             lf = get_client()
             identity = {"caller_id": caller_id, "caller_group": caller_group, "request_id": request_id, "as_of": as_of,
                         "case_id": case_id or thread_id, "turn": str(turn if turn is not None else n)}
-            lf.update_current_span(input=message, metadata=identity)  # at the START: a crashed turn is still attributable
+            lf.update_current_span(input=message, metadata=identity)
             trace_id = lf.get_current_trace_id() or ""
             box.ctx["trace_id"] = trace_id
             try:
@@ -105,9 +101,6 @@ def handle_turn(*a, **kw) -> TurnResult:
 
 async def aresume_pending(caller_id: str, caller_group: str, thread_id: str, as_of: str,
                           toolbox=None, checkpoint_path=None, environment: str | None = None) -> TurnResult:
-    """Resume a paused approval, possibly in a new process. The recorded approval rows decide: while any is not
-    'approved' nothing is released and the checkpoint stays paused. Nothing in a resume message is ever read.
-    Traced as its own root, `agent.resume`, carrying the ORIGINAL request id so the pause and the resume read as one story."""
     from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
     from langgraph.types import Command
     path = checkpoint_path or CHECKPOINT_DB
@@ -151,13 +144,12 @@ async def _resume(box, g, cfg, st, pend, Command) -> TurnResult:
     if not pend:
         return TurnResult("Nothing is pending on this conversation.", "completed", "webex", [], [], [], "access_request", rid)
     checks = {k: await release_pending_check(box, p) for k, p in pend.items()}
-    if not all(checks.values()):  # rows not all approved: stay paused, write nothing
+    if not all(checks.values()):
         text = " ".join([graph.resume_text(k, {"released": False, "approvals": await _status(box, p)}) for k, p in pend.items()])
         return TurnResult(text, "pending", "webex", [], [], [], "access_request", rid)
-    if st.next:  # the interrupt is still there: resume the graph itself
+    if st.next:
         out = await g.ainvoke(Command(resume="rows-recorded"), cfg)
         return TurnResult(out["answer"], out["status"], "webex", [], [], [], "access_request", rid, extra={"pending": out.get("pending")})
-    # the interrupt was dropped by a later turn on this thread: same release, from the persisted pending record
     notes, new = [], dict(st.values["pending"])
     for k, p in pend.items():
         r = await release_pending(box, p)

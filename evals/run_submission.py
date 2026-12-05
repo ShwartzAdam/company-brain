@@ -1,12 +1,3 @@
-"""Run EVALUATION-INPUTS.yaml and produce the trace index (spec 3.2, M10). Required set: Maya 20 + Webex 7 = 27 traces.
-
-  python evals/run_submission.py --dry-run                  # no AWS, no Langfuse: proves the plan, threads, groups, table
-  python evals/run_submission.py --rehearsal                # LIVE (Bedrock + Langfuse), environment=rehearsal
-  python evals/run_submission.py --submit --fill SUBMISSION.md   # LIVE, environment=submission, writes trace ids
-
-Inputs are one-shot (new thread each); sessions replay every turn IN ORDER on one thread. The database is reseeded
-before each item so one item's writes never change another's. as_of is pinned (spec 13). The run only READS
-the yaml; expectations live in our own evals, never here (the yaml is inputs only, by design)."""
 import argparse
 import asyncio
 import json
@@ -28,7 +19,6 @@ YAML = ROOT / "data" / "EVALUATION-INPUTS.yaml"
 
 
 def load(path=YAML, optional: bool = False) -> list[dict]:
-    """-> flat list of turns: {item, workflow, turn, thread, caller, group, message}. `turn` is None for a one-shot input."""
     import yaml
     doc = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     out = []
@@ -37,7 +27,7 @@ def load(path=YAML, optional: bool = False) -> list[dict]:
             continue
         for it in w.get("inputs") or []:
             if "caller" not in it:
-                continue  # vendor inputs have no caller: not in the required set
+                continue
             out.append(_turn(w["id"], it["id"], None, it["caller"], it["message"]))
         for s in w.get("sessions") or []:
             out += [_turn(w["id"], s["id"], t["n"], s["caller"], t["message"]) for t in s["turns"]]
@@ -54,7 +44,6 @@ def counts(turns: list[dict]) -> dict:
 
 
 def fill(md: str, ids: dict) -> str:
-    """Put trace ids into SUBMISSION.md rows `| `M-S-01` | 3 | |`; nothing else is touched. ids: {(item, turn|None): id}."""
     def row(m):
         key = (m.group(1), None if m.group(2) == "—" else int(m.group(2)))
         return f"| `{m.group(1)}` | {m.group(2)} | {ids[key]} |" if ids.get(key) else m.group(0)
@@ -62,13 +51,11 @@ def fill(md: str, ids: dict) -> str:
 
 
 async def run_all(turns, handle, reset, prefix="", environment=None, ck=None, save=None, timeout=None):
-    """Sequential, in order. -> rows [{item, turn, thread, trace_id, status, request_id}]. A turn that raises or exceeds
-    `timeout` becomes a `failed` row and the run goes on; `save(rows)` runs after EVERY turn so a crash keeps what finished."""
     from brain import config
     timeout = timeout or config.RUN_TURN_TIMEOUT_S
     rows, last = [], None
     for t in turns:
-        if t["item"] != last:  # a new item: independent database and conversation
+        if t["item"] != last:
             reset()
             if ck:
                 Path(ck).unlink(missing_ok=True)
@@ -91,9 +78,6 @@ async def run_all(turns, handle, reset, prefix="", environment=None, ck=None, sa
 
 
 class DryBackend:
-    """Answers every call shape with something valid, so the plumbing runs with no AWS. The dry run proves threads, groups,
-    ids and the table fill; it does NOT exercise real evidence gathering, the handoff or the pause (classify says
-    `other` with no tools), so a green dry run says nothing about answer quality."""
     def complete(self, messages, system, max_tokens, temperature):
         if "classify the newest message" in system.lower():
             return json.dumps({"intent": "other", "requires_tools": False})
@@ -106,7 +90,6 @@ class DryBackend:
 
 
 def dry_run(turns, save=None) -> list[dict]:
-    """The whole path with a fake model, tracing off, in-memory MCP. Trace ids are synthetic: dry-<request id>."""
     os.environ["LANGFUSE_TRACING_ENABLED"] = "false"
     os.environ["BRAIN_DB_PATH"] = tempfile.mkdtemp() + "/dry.db"
     from mcp.shared.memory import create_connected_server_and_client_session as connect
@@ -133,13 +116,13 @@ def dry_run(turns, save=None) -> list[dict]:
 
 
 def live(turns, environment: str, prefix: str, save=None):
-    os.environ["LANGFUSE_TRACING_ENVIRONMENT"] = environment  # before the Langfuse client is created
-    import webex_replay as wr  # sets MCP_PORT / BRAIN_DB_PATH for a private server and database
+    os.environ["LANGFUSE_TRACING_ENVIRONMENT"] = environment
+    import webex_replay as wr
     from dotenv import load_dotenv
     from langfuse import get_client
     load_dotenv(ROOT / ".env")
     lf = get_client()
-    if not lf.auth_check():  # wrong or missing keys silently turn tracing into a no-op: stop before spending anything
+    if not lf.auth_check():
         raise SystemExit("Langfuse rejected the keys: a run now would record nothing")
     from brain import agent
     from server import db
@@ -156,14 +139,13 @@ def live(turns, environment: str, prefix: str, save=None):
 
 
 def verify(rows) -> list[str]:
-    """Every id must resolve through the v2 API and be followable. INVALID (still arriving) is reported, not hidden."""
     import score_traces as st
     from dotenv import load_dotenv
     from langfuse import get_client
     load_dotenv(ROOT / ".env")
     lf, bad = get_client(), []
     for r in rows:
-        if not r["trace_id"]:  # a failed turn with no trace: report it, do not look it up
+        if not r["trace_id"]:
             print(f"{r['item']} t{r['turn'] or '-'} NO TRACE ({r.get('error', '')})")
             bad.append(f"{r['item']} t{r['turn']}: no trace ({r.get('error', 'failed')})")
             continue

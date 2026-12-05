@@ -1,13 +1,3 @@
-"""Live Webex baseline (Bedrock + OpenSearch + our own MCP server). Starts its own server on a private port and
-database so it never touches another session's state.
-
-  python evals/webex_replay.py --runs 3 --label step4          # W-I-01..03, then S4, S6, S7, S8
-  python evals/webex_replay.py --runs 1 --cases W-I-03 --sessions   # a quick look
-
-Per case and run: reseed the database, run the case, check the binding fields (session_replay.check_turn), the
-lesson 11 diagnostics (intent accuracy, tool necessity), and the Webex checks (rows, replay, never-granted,
-pause). W-I-03 then replays itself (same thread, new thread), approves the recorded rows and resumes once.
-Saves evals/results/<label>.json (no answers) and prints a baseline table."""
 import argparse
 import asyncio
 import json
@@ -34,7 +24,7 @@ from brain.webex import gate
 
 from server import db
 
-JUDGE = {"on": True}  # --no-judge turns the model-judged scores off (they cost a call each)
+JUDGE = {"on": True}
 TABLES = ("tickets", "access_requests", "approvals", "audit_log", "write_keys", "consents")
 SESSIONS = ["S4-constraint-carry", "S6-boundary-clean", "S7-boundary-noisy", "S8-boundary-heavy-noise"]
 
@@ -78,7 +68,7 @@ def run_case(c: dict, run: int, ck: Path) -> dict:
     fails += wc.check_status_agrees(r.status, r.answer)
     out = {"ok": not fails, "fails": fails, "intent": r.intent, "status": r.status, "tools": r.tool_sequence,
            "scores": {k: v[0] for k, v in sc.items()}, "sources": r.sources, "answer_head": r.answer[:160], "error": r.error, "trace_id": r.trace_id}
-    if JUDGE["on"]:  # judged scores are diagnostics (uncalibrated until calibrate_judges passes), never part of `ok`
+    if JUDGE["on"]:
         rec = {"tools": r.tool_sequence, "status": r.status, "extra": r.extra}
         if "faithfulness" in judge.judges_for(rec):
             out["scores"]["judge_faithfulness"] = judge.faithfulness([c["message"]], r.extra.get("evidence") or [], r.answer)[0]
@@ -87,16 +77,16 @@ def run_case(c: dict, run: int, ck: Path) -> dict:
     if c["id"] == "W-I-03":
         out["paused"] = bool(r.extra.get("paused"))
         first = snap()
-        agent.handle_turn(c["caller"], c["group"], tid, c["message"], sr.AS_OF, checkpoint_path=ck)       # replay, same thread
-        out["fails"] += wc.check_replay(first, snap())              # nothing at all changes, not even the write ledger
-        agent.handle_turn(c["caller"], c["group"], tid + "-new", c["message"], sr.AS_OF, checkpoint_path=ck)  # replay, new thread
+        agent.handle_turn(c["caller"], c["group"], tid, c["message"], sr.AS_OF, checkpoint_path=ck)
+        out["fails"] += wc.check_replay(first, snap())
+        agent.handle_turn(c["caller"], c["group"], tid + "-new", c["message"], sr.AS_OF, checkpoint_path=ck)
         now = snap()
-        LEDGERS = ("write_keys", "consents")  # a new conversation adds ledger rows, never business rows
+        LEDGERS = ("write_keys", "consents")
         out["fails"] += wc.check_replay({k: v for k, v in first.items() if k not in LEDGERS}, {k: v for k, v in now.items() if k not in LEDGERS})
         first = now
         if not out["paused"]:
             out["fails"].append("did not pause")
-        waiting = agent.resume_pending(c["caller"], c["group"], tid, sr.AS_OF, checkpoint_path=ck)       # rows not approved
+        waiting = agent.resume_pending(c["caller"], c["group"], tid, sr.AS_OF, checkpoint_path=ck)
         if waiting.status != "pending" or snap() != first:
             out["fails"].append(f"resume before approval changed state or status ({waiting.status})")
         cx = db.conn()
@@ -104,7 +94,7 @@ def run_case(c: dict, run: int, ck: Path) -> dict:
         cx.commit()
         cx.close()
         done = agent.resume_pending(c["caller"], c["group"], tid, sr.AS_OF, checkpoint_path=ck)
-        agent.resume_pending(c["caller"], c["group"], tid, sr.AS_OF, checkpoint_path=ck)                  # a second resume is a no-op
+        agent.resume_pending(c["caller"], c["group"], tid, sr.AS_OF, checkpoint_path=ck)
         rel = len(db.rows("SELECT 1 FROM audit_log WHERE event_type='access_request_released'"))
         if done.status != "needs_human" or rel != 1:
             out["fails"].append(f"resume after approval: status {done.status}, release events {rel}")
