@@ -289,7 +289,8 @@ async def gather(state: State, config) -> dict:
         if not ids and re.search(r"\b(my|me|i|i'm)\b", state["message"], re.I):
             ids = {box.caller_id}
         if not ids:
-            known = [m.group(1) for f in state.get("facts") or [] if f.startswith(f"{plan.intent}: ")
+            src = {"list_onboarding_tasks": "[db:onboarding_tasks/", "list_employee_tickets": "[db:tickets/"}[record_tool]
+            known = [m.group(1) for f in state.get("facts") or [] if f.startswith(f"{plan.intent}: ") and src in f
                      for m in [re.search(r"employee_id=(E\d+)", f)] if m]
             ids = {known[-1]} if known else ids
             fallbacks.append(f"employee_from_facts:{sorted(set(known))}")
