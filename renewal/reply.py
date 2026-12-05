@@ -1,5 +1,3 @@
-"""Provider reply: the model extracts a PROPOSAL from untrusted text; deterministic code decides.
-Only `match` can say 'record'; a model label alone never causes a write."""
 import copy
 import json
 import re
@@ -41,7 +39,6 @@ def extract(mail: Email) -> dict:
 
 
 def _grounded(text: str, ext: dict) -> list[str]:
-    """Facts the extraction claims that the email text does not contain (a lying or hallucinating model)."""
     bad = []
     if ext["confirmation_id"] and ext["confirmation_id"] not in text:
         bad.append("confirmation_id")
@@ -56,7 +53,6 @@ def _grounded(text: str, ext: dict) -> list[str]:
 
 
 def match(ext: dict, text: str, run: dict, scope: dict) -> dict:
-    """-> {'verdict': 'record'|'human', 'reason': str, 'owner': 'approver'|'finance'}"""
     def human(reason, owner="approver"):
         return {"verdict": "human", "reason": reason, "owner": owner}
     if ext["decision"] != "approved":

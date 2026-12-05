@@ -1,5 +1,3 @@
-"""One renewal stage per process: `schedule|event|reply <db> <arg> <as_of>`. CRASH=notify kills the process (exit 9)
-right after the effective-date apply is committed and before the requesters are told."""
 import json
 import os
 import sys

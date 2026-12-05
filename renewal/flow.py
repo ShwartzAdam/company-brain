@@ -1,5 +1,3 @@
-"""Plain-function entry points: run_schedule, handle_event, handle_provider_reply. `as_of` is always passed in
-(never the clock). Every effect has its own idempotency key; every business write goes through release_write."""
 import json
 import re
 from datetime import date
@@ -58,7 +56,6 @@ def _decision_request(run, case) -> Message:
 @observe(name="renewal.run_schedule")
 def run_schedule(db_path, as_of: str, notifier, provider) -> dict:
     db_path = Path(db_path)
-    """The scheduled trigger: scan, create/reuse the run, ask for the decision, resume what can resume, apply what is due."""
     c = store.connect(db_path)
     try:
         cases = scan.scan(c, as_of)
@@ -112,7 +109,6 @@ def _missing(c, run) -> list[str]:
 
 
 def compose_email(c, run, scope) -> Message:
-    """Every fact comes from the DB, the contract document or the approved scope: nothing from a model."""
     k = store.one(c, "SELECT k.*, v.vendor_name FROM contracts k JOIN vendors v ON k.vendor_id = v.vendor_id "
                      "WHERE contract_id = ?", (run["contract_id"],))
     u = store.one(c, "SELECT * FROM software_subscriptions WHERE contract_id = ?", (run["contract_id"],))
@@ -147,7 +143,6 @@ def _advance(c, run, as_of, notifier, provider) -> None:
 
 
 def _event_effect(c, db_path, run, ev, as_of):
-    """-> (outcome, reason). Validates the actor before any write."""
     t, actor = ev["event_type"], ev["actor_employee_id"]
     if ev["contract_id"] != run["contract_id"]:
         return "rejected", "event contract does not match the run"
@@ -292,7 +287,6 @@ def _apply_if_due(c, db_path, run, as_of, notifier) -> None:
 
 
 def _notify_blocked(c, run, as_of, notifier) -> None:
-    """Blocked access requests only. No pricing, and no claim that access was granted."""
     for r in c.execute(f"SELECT request_id, employee_id FROM {REQUESTS}", (_system_id(c, run["contract_id"]),)).fetchall():
         notifier.send(Message(
             f"notify:{run['run_id']}:{r['request_id']}", run["run_id"], "email", "blocker_changed", r["employee_id"],

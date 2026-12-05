@@ -1,5 +1,3 @@
-"""One traced renewal case: the whole story of a run (schedule, internal events, supplier reply, effective-date
-schedule) is one Langfuse trace, even though each stage is a separate entry-point call that could be a separate process."""
 from langfuse import get_client, observe, propagate_attributes
 
 import renewal

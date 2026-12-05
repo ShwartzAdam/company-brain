@@ -1,5 +1,3 @@
-"""Persistence contract. Renewal runs on its own DB file (seeded copy of the NovaOps world plus these tables),
-so Maya/Webex data is never touched. Persisted rows, not in-memory messages, are the test oracle."""
 import json
 from pathlib import Path
 
@@ -39,7 +37,6 @@ CREATE TABLE IF NOT EXISTS renewal_applied (
 
 
 def connect(path):
-    """Open (creating and seeding if absent) the renewal DB at `path` and make sure the renewal tables exist."""
     c = db.conn(Path(path))
     c.executescript(DDL)
     c.commit()
@@ -66,7 +63,6 @@ def next_id(c, prefix="EV") -> str:
 
 
 def outbox_put(c, port, m, status, as_of) -> bool:
-    """Append once per dedupe_key. Returns True when a row was added (False = replay)."""
     cur = c.execute("INSERT OR IGNORE INTO renewal_outbox (dedupe_key, run_id, port, channel, kind, recipient, subject, body, "
                     "delivery_status, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
                     (m.dedupe_key, m.run_id, port, m.channel, m.kind, m.recipient, m.subject, m.body, status, as_of))

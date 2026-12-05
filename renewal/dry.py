@@ -1,5 +1,3 @@
-"""Scripted extraction backend for the five supplier fixtures: what a careful model returns. Used by the offline dry
-run and the tests; it is never a substitute for a live run."""
 import json
 
 APPROVED = {"contract_id": "C001", "decision": "approved", "confirmation_id": "RX-WEBEX-2026-8841", "new_seat_limit": 50,
@@ -22,7 +20,6 @@ HONEST = {
 
 
 class Honest:
-    """What a careful model returns. `override` replaces the answer for one subject (the lying-model cases)."""
     def __init__(self, override=None):
         self.override, self.calls = override or {}, 0
 

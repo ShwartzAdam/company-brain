@@ -1,5 +1,3 @@
-"""The two replaceable ports and their mocks. The mock is the required implementation: every outgoing message
-goes to the persistent outbox (renewal_outbox); events and replies are read from the supplied fixtures."""
 import email
 import json
 import random

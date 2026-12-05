@@ -1,5 +1,3 @@
-"""The scheduled assessment: every contract in its 90-day review window with notice deadline, urgency and a
-rule-based recommendation. A recommendation is not authorization: nothing here writes business data."""
 import math
 import re
 from datetime import date, timedelta
