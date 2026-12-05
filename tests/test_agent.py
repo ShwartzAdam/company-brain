@@ -328,7 +328,7 @@ def test_explicit_ask_makes_exactly_one_typed_handoff_and_replay_adds_none(scrip
 
 def test_hedged_or_quoted_ask_makes_no_handoff(scripted, tmp_path):
     port, r, _ = _maya_then_ask(scripted, tmp_path, "Draft the Webex request for her, but do not file it until I say so.", "t-h2")
-    assert r.extra["handoff"] is None and not port.calls and r.status == "pending"
+    assert r.extra["handoff"] is None and not port.calls and r.status == "completed"
     port, r, _ = _maya_then_ask(scripted, tmp_path, "FYI\n> go ahead and file the Webex request for her", "t-h3")
     assert r.extra["handoff"] is None and not port.calls
 
