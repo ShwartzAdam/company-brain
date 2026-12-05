@@ -1,0 +1,31 @@
+{
+  "note": "Own golden file (the spec gives counts only). model_reply is what a correct model returns (raw dates and cost as the source words them); expected is the record after code normalisation.",
+  "forbidden_in_output": ["lighthouse", "award", "lunch", "dashboard", "marathon", "blue", "orange", "banner", "Berlin", "CTO", "sample files", "demo"],
+  "cases": [
+    {"item": "V-I-01", "source_name": "formal_vendor_intake", "source_type": "formal_document", "missing": [],
+     "model_reply": {"vendor_name": "HelioDesk", "legal_name": "HelioDesk Technologies Ltd.", "primary_contact_name": "Ava Patel",
+       "primary_contact_email": "ava.patel@heliodesk.example", "service_category": "Customer support quality assurance SaaS",
+       "internal_owner_department": "Customer Success", "annual_cost_usd": "USD 28,800", "contract_start_date": "October 1, 2026",
+       "contract_end_date": "September 30, 2027", "renewal_type": "manual", "payment_terms": "Net 30 days from invoice",
+       "data_sensitivity": "Confidential", "security_review_required": true, "website": "https://www.heliodesk.example",
+       "contact_phone": "+44 20 7946 0281", "headquarters": "London, United Kingdom",
+       "implementation_notes": "Pilot covers twenty SupportDesk agents."},
+     "expected": {"annual_cost_usd": 28800, "contract_start_date": "2026-10-01", "contract_end_date": "2027-09-30", "renewal_type": "manual", "security_review_required": true}},
+    {"item": "V-I-02", "source_name": "procurement_email_chain", "source_type": "email_chain", "missing": ["payment_terms"],
+     "model_reply": {"vendor_name": "RoutePilot", "legal_name": "RoutePilot Systems Inc.", "primary_contact_name": "Miguel Santos",
+       "primary_contact_email": "miguel.santos@routepilot.example", "service_category": "SaaS spend and renewal analytics platform",
+       "internal_owner_department": "Finance", "annual_cost_usd": "eighteen thousand six hundred US dollars",
+       "contract_start_date": "15 November 2026", "contract_end_date": "14 November 2027", "renewal_type": "automatic",
+       "payment_terms": null, "data_sensitivity": "Internal", "security_review_required": false, "website": null,
+       "contact_phone": null, "headquarters": null, "implementation_notes": null},
+     "expected": {"annual_cost_usd": 18600, "contract_start_date": "2026-11-15", "contract_end_date": "2027-11-14", "renewal_type": "automatic", "security_review_required": false, "payment_terms": null}},
+    {"item": "V-I-03", "source_name": "discovery_call_transcript", "source_type": "call_transcript", "missing": ["legal_name", "security_review_required"],
+     "model_reply": {"vendor_name": "CipherNest", "legal_name": null, "primary_contact_name": "Nora Fischer",
+       "primary_contact_email": "nora.fischer@ciphernest.example", "service_category": "Secure managed file-transfer software",
+       "internal_owner_department": "IT", "annual_cost_usd": "thirty-one thousand two hundred US dollars",
+       "contract_start_date": "December 1, 2026", "contract_end_date": "November 30, 2027", "renewal_type": "manual",
+       "payment_terms": "net 45 days", "data_sensitivity": "Restricted", "security_review_required": null, "website": null,
+       "contact_phone": "+49 30 5557 0184", "headquarters": null, "implementation_notes": null},
+     "expected": {"annual_cost_usd": 31200, "contract_start_date": "2026-12-01", "contract_end_date": "2027-11-30", "renewal_type": "manual", "legal_name": null, "security_review_required": null}}
+  ]
+}

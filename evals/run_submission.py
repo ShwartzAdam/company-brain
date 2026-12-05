@@ -34,6 +34,56 @@ def load(path=YAML, optional: bool = False) -> list[dict]:
     return out
 
 
+def load_vendor(path=YAML) -> list[dict]:
+    import yaml
+    doc = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    return [{"item": it["id"], "source_name": it["source_name"], "document": it["document"]}
+            for w in doc["workflows"] if w["id"] == "vendor" for it in w.get("inputs") or []]
+
+
+def run_vendor(items, dry: bool, save=None, prefix="") -> list[dict]:
+    from brain import llm
+    from vendor import extract as vx
+    cases = {c["source_name"]: c for c in json.loads((ROOT / "evals" / "vendor_cases.json").read_text())["cases"]}
+
+    class Replay:
+        reply = {}
+
+        def structured(self, messages, system, name, schema, max_tokens, temperature):
+            return self.reply
+
+    fake = Replay()
+    if dry:
+        llm.set_backend(fake)
+    rows = []
+    for it in items:
+        if dry:
+            fake.reply = cases[it["source_name"]]["model_reply"]
+        try:
+            res = _vendor_traced(it, vx)
+            row = {"item": it["item"], "turn": None, "thread": prefix + it["item"], "trace_id": res[1] or f"dry-{it['item']}",
+                   "status": "completed", "request_id": "", "intent": "vendor_extraction",
+                   "missing": len(res[0]["missing_required_fields"])}
+        except Exception as e:  # noqa: BLE001
+            row = {"item": it["item"], "turn": None, "thread": prefix + it["item"], "trace_id": "", "status": "failed",
+                   "request_id": "", "intent": "vendor_extraction", "error": f"{type(e).__name__}: {e}"[:200]}
+        rows.append(row)
+        print(f"{it['item']} t- {row['status']:11} missing={row.get('missing', '-')} trace={row['trace_id'][:8] or '(none)'}"
+              + (f" ERROR {row['error']}" if row.get("error") else ""))
+    if dry:
+        llm.set_backend(None)
+    return rows
+
+
+def _vendor_traced(it, vx):
+    from langfuse import get_client, observe
+
+    @observe(name="vendor.run")
+    def go():
+        return vx.extract_vendor(it["source_name"], vx.SOURCE_TYPES[it["source_name"]], it["document"]), get_client().get_current_trace_id()
+    return go()
+
+
 def _turn(workflow, item, n, caller, message):
     return {"item": item, "workflow": workflow, "turn": n, "thread": item, "caller": caller["employee_id"],
             "group": GROUPS[caller["group"]], "message": message}
@@ -191,6 +241,7 @@ def main():
     g.add_argument("--submit", action="store_true")
     ap.add_argument("--yaml", default=str(YAML))
     ap.add_argument("--fill", help="SUBMISSION.md to write trace ids into (only with --submit)")
+    ap.add_argument("--optional", action="store_true", help="also run the optional Vendor workflow (3 more traces: 30). The required 27 are unchanged")
     ap.add_argument("--no-verify", action="store_true")
     ap.add_argument("--items", nargs="*", help="only these item ids (a partial run: never counted as the 27, never written to SUBMISSION.md)")
     ap.add_argument("--renewal", action="store_true", help="run the optional Renewal cases instead of the required 27 "
@@ -207,20 +258,27 @@ def main():
     turns = load(a.yaml)
     c = counts(turns)
     assert c == EXPECTED, f"expected {EXPECTED}, the yaml has {c}"
+    vendor = load_vendor(a.yaml) if a.optional else []
     if a.items:
         turns, a.fill = [t for t in turns if t["item"] in a.items], None
-    print(f"{len(turns)} traces planned: {c}")
+        vendor = [v for v in vendor if v["item"] in a.items]
+    print(f"{len(turns) + len(vendor)} traces planned: {c}" + (f" + vendor {len(vendor)}" if vendor else ""))
     env = "submission" if a.submit else "rehearsal"
     out = ROOT / "evals" / "results" / f"submission-{'dry' if a.dry_run else env}{'-partial' if a.items else ''}.json"
     out.parent.mkdir(exist_ok=True)
     save = lambda rows: out.write_text(json.dumps(rows, indent=1))  # noqa: E731  after every turn
     rows = dry_run(turns, save) if a.dry_run else live(turns, env, "" if a.submit else "rehearsal-", save)
+    if vendor:
+        rows += run_vendor(vendor, a.dry_run, prefix="" if a.submit or a.dry_run else "rehearsal-")
+        if not a.dry_run:
+            from langfuse import get_client
+            get_client().flush()
     save(rows)
     ids = {(r["item"], r["turn"]): r["trace_id"] for r in rows}
     if a.dry_run:
         print(f"dry run ok: {len(rows)} turns, {len({r['thread'] for r in rows})} threads -> {out.name}")
         return
-    bad = [] if a.no_verify else verify(rows)
+    bad = [] if a.no_verify else verify([r for r in rows if r["intent"] != "vendor_extraction"])  # vendor traces are not agent turns
     if a.fill and a.submit:
         p = Path(a.fill)
         p.write_text(fill(p.read_text(), ids))
