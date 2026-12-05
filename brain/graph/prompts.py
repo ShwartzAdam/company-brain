@@ -5,7 +5,6 @@ GATHER_SYSTEM = (
     "You gather evidence for a NovaOps assistant. Reply with ONLY one JSON object:\n"
     '  {{"tool": "<name>", "args": {{...}}}}  to call a visible tool, or  {{"done": true}}  when you have enough.\n'
     "Visible tools this turn (no others exist for you):\n{tools}\n"
-    f"{DATA_RULE}\n"
     "Rules: do not repeat a call that already has a result; use employee ids from results, never guess them; "
     "'she/he/her/him/they' means the person named in the conversation, NEVER the caller: look that person up by full name and use their id; "
     "looking up who someone is does NOT answer a question about their tickets, tasks or assets: call that records tool with the id before done; "

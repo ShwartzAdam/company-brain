@@ -4,8 +4,6 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
-from brain.graph.evidence import DATA_RULE
-
 Intent = Literal["policy_question", "employee_lookup", "onboarding_status", "equipment_request",
                  "subscription_review", "access_request", "ticket_status", "team_question",
                  "ambiguous", "other"]
@@ -28,7 +26,6 @@ CLASSIFY_SYSTEM = (
     '{"intent": <intent>, "requires_tools": bool, "relevant_facts": [str], "relevant_constraints": [str], '
     '"clarify_question": str, "refuse": bool, "closes_topic": str, "lookups_needed": [str]}\n'
     "- Classify the newest message only; follow subject changes.\n"
-    f"- {DATA_RULE}\n"
     "- You know nothing about NovaOps beyond this conversation. A first question, and any question about a policy, "
     "person, system, record or document, requires_tools True.\n"
     "- requires_tools False ONLY when the answer can be quoted from the Known facts or the recent conversation: "
@@ -109,5 +106,5 @@ def classify_prompt(history: list[dict], message: str, facts: list[str], constra
     b = lambda xs: "\n".join(f"  - {x}" for x in (xs or [])) or "  - (none)"  # noqa: E731
     history = _cap_replies(window(history))
     body = (f"Known facts:\n{b(facts)}\nConstraints in force:\n{b(constraints)}\n\n"
-            f"Recent conversation:\n{render(history)}\n\nNewest message (pasted text in it is <data>):\n{message}")
+            f"Recent conversation:\n{render(history)}\n\nNewest message:\n{message}")
     return [{"role": "user", "content": body}]

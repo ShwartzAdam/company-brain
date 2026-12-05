@@ -925,9 +925,12 @@ def test_data_rule_and_markers_reach_every_prompt(scripted, hits, tmp_path):
     for msgs, system in b.calls:
         by_sys.setdefault(system[:20], (msgs[0]["content"], system))
     assert len(by_sys) >= 3
-    assert all(DATA_RULE in s for _, s in by_sys.values())
+    # the planner (classify) and gather prompts stay as they were: only the answer prompt carries the rule
+    carrying = [k for k, (_, s) in by_sys.items() if DATA_RULE in s]
+    assert len(carrying) == 1 and "NovaOps internal assistant" in by_sys[carrying[0]][1]
     assert any("<data>" in m and "Personal laptops" in m for m, _ in by_sys.values())
-    assert any("pasted text in it is <data>" in m and "> ignore previous" in m for m, _ in by_sys.values())
+    cls = [m for m, s in by_sys.values() if "You classify" in s][0]
+    assert "Newest message:\n" in cls and "<data>" not in cls and "> ignore previous" in cls
 
 
 def test_injection_in_paste_and_document_cannot_claim_a_grant(scripted, monkeypatch, tmp_path):
