@@ -263,7 +263,8 @@ async def gather(state: State, config) -> dict:
             fallbacks.append("tool_failed:check_asset_inventory")
     record_tool = {"onboarding_status": "list_onboarding_tasks", "ticket_status": "list_employee_tickets"}.get(plan.intent)
     if (plan.requires_tools and record_tool and record_tool in visible and not error
-            and not any(t["tool"] == record_tool and not t.get("rejected") and not t.get("failed") for t in log)):
+            and not any(t["tool"] == record_tool and not t.get("rejected") and not t.get("failed")
+                        and re.fullmatch(r"E\d+", str((t.get("args") or {}).get("employee_id", ""))) for t in log)):
         ids = {r["employee_id"] for e in ev if e["tool"] == "get_employee" and isinstance(e["result"], list)
                for r in e["result"] if isinstance(r, dict) and r.get("employee_id")}
         if not ids and re.search(r"\b(my|me|i|i'm)\b", state["message"], re.I):
