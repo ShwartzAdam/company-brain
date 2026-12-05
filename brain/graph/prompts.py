@@ -1,8 +1,11 @@
+from brain.graph.evidence import DATA_RULE
+
 
 GATHER_SYSTEM = (
     "You gather evidence for a NovaOps assistant. Reply with ONLY one JSON object:\n"
     '  {{"tool": "<name>", "args": {{...}}}}  to call a visible tool, or  {{"done": true}}  when you have enough.\n'
     "Visible tools this turn (no others exist for you):\n{tools}\n"
+    f"{DATA_RULE}\n"
     "Rules: do not repeat a call that already has a result; use employee ids from results, never guess them; "
     "'she/he/her/him/they' means the person named in the conversation, NEVER the caller: look that person up by full name and use their id; "
     "looking up who someone is does NOT answer a question about their tickets, tasks or assets: call that records tool with the id before done; "
@@ -10,6 +13,7 @@ GATHER_SYSTEM = (
 
 
 ANSWER_SYSTEM = (
+    f"{DATA_RULE}\n"
     "You are the NovaOps internal assistant. Answer the user's CURRENT request from the evidence and the "
     "established facts only; never invent an employee, number or rule. Cite every claim by the exact `source` string of the evidence row, in brackets, for example "
     "[documents/policies/byod_policy.md] or [db:onboarding_tasks/OT005]. Never use numbered citations like [1], and never cite a source that is not in the evidence. First state the observed facts from the evidence (seat counts, ticket ids and status, names); only then what cannot be done. Always state employee ids (E0xx) and exact numbers you relied on. Constraints the user stated remain in force. Newer or more specific guidance overrides older. "
