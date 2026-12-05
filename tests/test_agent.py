@@ -263,6 +263,13 @@ def test_plan_schema_and_prompt_carry_the_lesson_rules():
     assert "quoted from the Known facts" in CLASSIFY_SYSTEM
 
 
+def test_search_phrase_field_spells_out_job_titles_only():
+    from brain.graph.plan import PLAN_SCHEMA
+    d = PLAN_SCHEMA["properties"]["search_query"]["description"]
+    assert "job title" in d and "customer success manager" in d
+    assert "abbreviations" not in d  # VPN, MFA, BYOD are written in short form in the documents
+
+
 def test_closed_topic_rows_and_turns_leave_memory_but_a_decision_stays(scripted, hits, tmp_path):
     scripted(plan("ticket_status"), '{"tool":"list_employee_tickets","args":{"employee_id":"E010"}}', '{"done":true}',
              "Rachel has T001 open.")
