@@ -411,6 +411,35 @@ def test_evidence_budget_is_shared_so_a_big_result_does_not_starve_a_small_one()
     assert "Rachel Stein" in text and "db:employees/E010" in text
 
 
+def test_policy_question_with_two_listed_lookups_searches_each_one(scripted, monkeypatch, tmp_path):
+    seen = []
+
+    def fake(query, caller_id, k=5, corpus=None, **kw):
+        seen.append(query)
+        return [{"source": "policies/byod_policy.md", "text": "x", "section": "s", "audience": "all", "score": 1.0}]
+    monkeypatch.setattr(retrieval, "search", fake)
+    scripted(plan("policy_question", lookups_needed=["promotion process for the role", "career path for the role"],
+                  search_query="promotion path for the role"),
+             '{"tool":"search_documents","args":{"query":"promotion path for the role"}}',
+             '{"done":true}', '{"done":true}', "Answer [policies/byod_policy.md].")
+    r = turn("E010", "How do I get promoted, and what does the path look like?", "t-two", tmp_path)
+    assert seen == ["promotion path for the role", "promotion process for the role", "career path for the role"]
+    assert "listed_lookups_searched" in r.extra["fallbacks"]
+
+
+def test_one_listed_lookup_or_other_intents_get_no_extra_search(scripted, monkeypatch, tmp_path):
+    seen = []
+
+    def fake(query, caller_id, k=5, corpus=None, **kw):
+        seen.append(query)
+        return [{"source": "policies/byod_policy.md", "text": "x", "section": "s", "audience": "all", "score": 1.0}]
+    monkeypatch.setattr(retrieval, "search", fake)
+    scripted(plan("policy_question", lookups_needed=["byod policy"], search_query="byod policy"),
+             '{"tool":"search_documents","args":{"query":"byod policy"}}', '{"done":true}', "Ok [policies/byod_policy.md].")
+    turn("E010", "What is the byod policy?", "t-one", tmp_path)
+    assert seen == ["byod policy"]
+
+
 def test_policy_question_without_a_search_gets_one_from_code(scripted, hits, tmp_path):
     scripted(plan("policy_question"), '{"done":true}', "Five days [policies/byod_policy.md].")
     r = turn("E010", "What is the personal laptop policy?", "t-fs", tmp_path)

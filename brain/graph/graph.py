@@ -251,6 +251,21 @@ async def gather(state: State, config) -> dict:
             fallbacks.append("tool_failed:search_documents")
             log.append({"tool": "search_documents", "args": args, "failed": True})
             ev.append({"tool": "search_documents", "args": args, "result": f"ERROR: search failed ({str(e)[:200]}). Say the document could not be searched."})
+    done_q = {str((t.get("args") or {}).get("query", "")).strip().lower()
+              for t in log if t["tool"] == "search_documents" and not t.get("rejected") and not t.get("failed")}
+    if (plan.intent == "policy_question" and len(needed) >= 2 and done_q and "search_documents" in visible and not error
+            and "forced_document_search" not in fallbacks):
+        for q in [x.strip() for x in needed[:2] if x.strip() and x.strip().lower() not in done_q]:
+            args = {"query": q[:200]}
+            fallbacks.append("listed_lookups_searched")
+            try:
+                res = await box.call("search_documents", args)
+                log.append({"tool": "search_documents", "args": args})
+                ev.append({"tool": "search_documents", "args": args, "result": res})
+                srcs += sources_of(res)
+            except Exception:  # noqa: BLE001  the first search already gave evidence
+                fallbacks.append("tool_failed:search_documents")
+                log.append({"tool": "search_documents", "args": args, "failed": True})
     if ("inventory_lookup_forced" in fallbacks and "check_asset_inventory" in visible and not error
             and not any(t["tool"] == "check_asset_inventory" and not t.get("rejected") and not t.get("failed") for t in log)):
         args = {"asset_type": _DEVICE.search(gate.top_level(state["message"])).group(1).lower()}
