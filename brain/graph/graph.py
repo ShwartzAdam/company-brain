@@ -310,7 +310,8 @@ async def gather(state: State, config) -> dict:
             except Exception:  # noqa: BLE001
                 fallbacks.append(f"tool_failed:{record_tool}")
                 log.append({"tool": record_tool, "args": args, "failed": True})
-    if (plan.requires_tools and plan.intent == "subscription_review" and "check_software_subscription" in visible and not error
+    if (plan.requires_tools and "check_software_subscription" in visible and not error
+            and (plan.intent == "subscription_review" or (plan.intent == "access_request" and plan.system_name.strip()))
             and not any(t["tool"] == "check_software_subscription" and not t.get("rejected") and not t.get("failed") for t in log)
             and (software := _system_name(plan, state))):
         args = {"software": software}

@@ -1047,3 +1047,19 @@ def test_an_answer_with_an_uncited_figure_gets_a_note_and_a_clean_one_does_not()
     assert flag_uncited(text, typed) == f"There are 42 seats. {UNCITED_NOTE}"
     text, typed = ground("Rachel waits [db:employees/E010]. Nothing was filed.", allowed)
     assert flag_uncited(text, typed) == text
+
+
+def test_an_access_request_question_that_names_a_system_also_gets_the_seat_row(scripted, hits, tmp_path):
+    scripted(plan("access_request", True, system_name="Webex"), '{"done":true}', "Webex is at 42 of 40 seats.")
+    r = turn("E007", "Rachel says Webex tells her she isn't licensed. What's going on?", "t-sub5", tmp_path, "UG_IT")
+    assert "check_software_subscription" in r.tool_sequence
+    scripted(plan("access_request", True), '{"done":true}', "ok")
+    r2 = turn("E007", "What's going on with her access?", "t-sub6", tmp_path, "UG_IT")
+    assert "check_software_subscription" not in r2.tool_sequence
+
+
+def test_already_makes_a_ticket_question_a_live_one():
+    from types import SimpleNamespace as NS
+    from brain.graph.rules import _live_question
+    p = NS(requires_tools=False, refuse=False, intent="ticket_status")
+    assert _live_question(p, "", "Has she already got a ticket open for it?", {}, False) and p.requires_tools

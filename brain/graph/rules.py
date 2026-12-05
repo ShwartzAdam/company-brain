@@ -17,7 +17,7 @@ _PERIPHERAL = re.compile(r"\b(monitor|headset|dock|keyboard)s?\b", re.I)
 _READY = re.compile(r"\b(ready|available|in stock|on hand)\b", re.I)
 _SEAT = re.compile(r"\bseats?\b", re.I)
 _MONEY = re.compile(r"\b(finance|approv\w*|cost\w*|budget)\b", re.I)
-_NOW = re.compile(r"\b(right now|currently|at the moment|as of now|yet|still|ready)\b|\bbefore the \d", re.I)
+_NOW = re.compile(r"\b(right now|currently|at the moment|as of now|yet|still|already|ready)\b|\bbefore the \d", re.I)
 
 
 def _first_turn(plan, msg, top, state, ack):
