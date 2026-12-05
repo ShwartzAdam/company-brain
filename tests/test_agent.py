@@ -1037,3 +1037,12 @@ def test_planner_sees_passage_sources_only_but_the_answer_keeps_the_full_facts()
     assert row in body and user in body
     assert "equipment entitlement" in passage and facts == facts_before  # the stored fact (answer prompt) is untouched
 
+
+
+def test_an_answer_with_an_uncited_figure_gets_a_note_and_a_clean_one_does_not():
+    from brain.answer.claims import UNCITED_NOTE, flag_uncited, ground
+    allowed = {"db:employees/E010"}
+    text, typed = ground("There are 42 seats.", allowed)
+    assert flag_uncited(text, typed) == f"There are 42 seats. {UNCITED_NOTE}"
+    text, typed = ground("Rachel waits [db:employees/E010]. Nothing was filed.", allowed)
+    assert flag_uncited(text, typed) == text

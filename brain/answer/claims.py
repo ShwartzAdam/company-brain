@@ -22,6 +22,13 @@ class AnswerClaims(BaseModel):
         return [c.text for c in self.claims if not c.sources and _CLAIM.search(c.text)]
 
 
+UNCITED_NOTE = "Note: some figures or ids above have no cited source; check them before relying on them."
+
+
+def flag_uncited(text: str, typed: "AnswerClaims") -> str:
+    return f"{text} {UNCITED_NOTE}" if typed.uncited else text
+
+
 def ground(text: str, allowed: set) -> tuple[str, AnswerClaims]:
     by_id = {}
     for s in sorted(allowed):

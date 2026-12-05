@@ -11,7 +11,7 @@ from brain import llm
 from brain.answer import checklist
 
 from brain.webex import gate
-from brain.answer.claims import clean_citations, ground
+from brain.answer.claims import clean_citations, flag_uncited, ground
 from brain.graph.evidence import (ambiguous_first_name, upcoming_start_date, evidence_text, live_evidence, render_evidence,
                             row_facts, sources_of)
 from brain.webex.handoff import WebexHandoff, make_key
@@ -490,6 +490,7 @@ async def answer(state: State, config) -> dict:
         added = [x for c in typed.claims for x in c.added_by_code]
         if added or typed.uncited:
             _meta(citations_added_by_code=added, uncited_claims=typed.uncited[:5])
+        text = flag_uncited(text, typed)
     if h and "pending" not in text.lower():
         text += f" The {h['system']} access request for {h['subject_employee_id']} is pending; it is not filed, approved or in effect yet."
     dec = state.get("decision")
