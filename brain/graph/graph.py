@@ -30,6 +30,8 @@ _FREEZE = re.compile(r"\bfreeze\b", re.I)
 _DEVICE = re.compile(r"\b(laptop|monitor|headset|dock|keyboard)s?\b", re.I)
 _PERIPHERAL = re.compile(r"\b(monitor|headset|dock|keyboard)s?\b", re.I)
 _READY = re.compile(r"\b(ready|available|in stock|on hand)\b", re.I)
+_SEAT = re.compile(r"\bseats?\b", re.I)
+_MONEY = re.compile(r"\b(finance|approv\w*|cost\w*|budget)\b", re.I)
 _NOW = re.compile(r"\b(right now|currently|at the moment|as of now|yet|still|ready)\b|\bbefore the \d", re.I)
 
 
@@ -119,6 +121,11 @@ async def classify(state: State, config) -> dict:
         plan.requires_tools, plan.lookups_needed = False, []
         fallbacks.append("go_ahead_needs_no_lookup")
     top = gate.top_level(state["message"])
+    if (not plan.refuse and _SEAT.search(top)
+            and (plan.intent == "ticket_status" or (plan.intent == "policy_question" and _MONEY.search(top)))):
+        plan.intent, plan.requires_tools = "subscription_review", True
+        plan.lookups_needed = [*plan.lookups_needed, "the subscription's seat limit, active seats and annual cost"]
+        fallbacks.append("seat_question_is_subscription_review")
     if plan.intent in ("onboarding_status", "equipment_request") and not plan.refuse:
         if _DEVICE.search(top) and _READY.search(top):
             plan.requires_tools = True
@@ -282,9 +289,10 @@ async def gather(state: State, config) -> dict:
         if not ids and re.search(r"\b(my|me|i|i'm)\b", state["message"], re.I):
             ids = {box.caller_id}
         if not ids:
-            known = {m.group(1) for f in state.get("facts") or [] if f.startswith(f"{plan.intent}: ")
-                     for m in [re.search(r"employee_id=(E\d+)", f)] if m}
-            ids = known if len(known) == 1 else ids
+            known = [m.group(1) for f in state.get("facts") or [] if f.startswith(f"{plan.intent}: ")
+                     for m in [re.search(r"employee_id=(E\d+)", f)] if m]
+            ids = {known[-1]} if known else ids
+            fallbacks.append(f"employee_from_facts:{sorted(set(known))}")
         if len(ids) == 1:
             args = {"employee_id": ids.pop()}
             fallbacks.append(f"forced_{record_tool}")

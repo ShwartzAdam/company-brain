@@ -879,3 +879,17 @@ def test_peripheral_question_forces_a_policy_search_even_if_planner_skips(script
     scripted(plan("onboarding_status", tools=False), '{"done":true}', "Monitors per policy.")
     r = turn("E004", "Does she get a monitor and a headset as well?", "t-per", tmp_path, "UG_HR")
     assert "search_documents" in r.tool_sequence
+
+
+def test_seat_question_labelled_ticket_status_becomes_a_subscription_review(scripted, hits, tmp_path):
+    scripted(plan("ticket_status", tools=False), '{"tool":"check_software_subscription","args":{"software":"Webex"}}',
+             '{"done":true}', "Webex is at 42 of 40 seats.")
+    r = turn("E004", "Now the Webex seat — is one actually available for her?", "t-seat", tmp_path, "UG_HR")
+    assert "check_software_subscription" in r.tool_sequence and "list_employee_tickets" not in r.tool_sequence
+
+
+def test_finance_seat_question_gets_the_subscription_tool(scripted, hits, tmp_path):
+    scripted(plan("policy_question", tools=False), '{"tool":"check_software_subscription","args":{"software":"Webex"}}',
+             '{"done":true}', "Finance approval is needed above 7,500.")
+    r = turn("E004", "Given the freeze, does adding a seat need Finance?", "t-fin", tmp_path, "UG_HR")
+    assert "check_software_subscription" in r.tool_sequence
