@@ -893,3 +893,10 @@ def test_finance_seat_question_gets_the_subscription_tool(scripted, hits, tmp_pa
              '{"done":true}', "Finance approval is needed above 7,500.")
     r = turn("E004", "Given the freeze, does adding a seat need Finance?", "t-fin", tmp_path, "UG_HR")
     assert "check_software_subscription" in r.tool_sequence
+
+
+def test_finance_seat_question_labelled_subscription_review_without_tools_still_looks_up(scripted, hits, tmp_path):
+    scripted(plan("subscription_review", tools=False), '{"tool":"check_software_subscription","args":{"software":"Webex"}}',
+             '{"done":true}', "Finance approval is needed above 7,500.")
+    r = turn("E004", "Given the freeze, does adding a seat need Finance?", "t-fin2", tmp_path, "UG_HR")
+    assert "check_software_subscription" in r.tool_sequence
