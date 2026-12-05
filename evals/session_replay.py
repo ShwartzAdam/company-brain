@@ -1,12 +1,3 @@
-"""Replay golden sessions turn by turn on one thread and check the BINDING fields only
-(required_facts, forbidden_facts, should_use_tools, forbidden_tools, forbidden_sources, expected_sources).
-Live Bedrock + MCP server. Writes evals/results/<label>.json (no answers, no secrets) and can compare it
-with an earlier file. Answers and evidence go to gitignored state/answers/<label>.jsonl. A turn that passed before and fails now is a regression (exit 1).
-
-  python evals/session_replay.py                         # all sessions, 1 run
-  python evals/session_replay.py S1-quick-policy S3-intent-shift --runs 3 --label step2
-  python evals/session_replay.py --label step3 --baseline evals/results/history/step2.json
-"""
 import argparse
 import json
 import re

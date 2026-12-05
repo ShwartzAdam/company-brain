@@ -714,7 +714,6 @@ def test_the_rule_is_kept_and_shown_to_the_answer_on_later_turns(scripted, tmp_p
 
 
 def test_wi02_check_accepts_the_wordings_seen_live():
-    """W-I-02 failed 0/3 on a wording list while every answer was right (PR #30/#31); keep the real wordings accepted."""
     import json
     from pathlib import Path
 

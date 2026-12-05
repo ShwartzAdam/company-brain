@@ -1,13 +1,3 @@
-"""Live Webex baseline (Bedrock + OpenSearch + our own MCP server). Starts its own server on a private port and
-database so it never touches another session's state.
-
-  python evals/webex_replay.py --runs 3 --label step4          # W-I-01..03, then S4, S6, S7, S8
-  python evals/webex_replay.py --runs 1 --cases W-I-03 --sessions   # a quick look
-
-Per case and run: reseed the database, run the case, check the binding fields (session_replay.check_turn), the
-lesson 11 diagnostics (intent accuracy, tool necessity), and the Webex checks (rows, replay, never-granted,
-pause). W-I-03 then replays itself (same thread, new thread), approves the recorded rows and resumes once.
-Saves evals/results/<label>.json (no answers) and prints a baseline table."""
 import argparse
 import asyncio
 import json

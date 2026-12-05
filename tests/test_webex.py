@@ -1,5 +1,3 @@
-"""Step 4 (Webex): reuse not duplicate, approvals requested then a real pause, release only against recorded
-approval rows, idempotent writes, a pause that survives the process dying. All offline."""
 import asyncio
 import json
 import os
@@ -238,7 +236,6 @@ def test_seat_assignments_are_reported_as_a_gap():
 
 
 def test_third_party_subject_is_resolved_by_code_without_a_prior_lookup(scripted, hits, tmp_path):
-    """S4 turn 8: Amir names Rachel for the first time; code looks her up (exact full name), so E010 is the subject."""
     before = counts()
     scripted(json.dumps({"intent": "access_request", "requires_tools": True, "system_name": "Webex", "subject_name": "Rachel Stein"}),
              '{"done":true}', "ok")

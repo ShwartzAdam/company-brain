@@ -1,4 +1,3 @@
-"""#18 follow-ups not covered by the PR #24 tests: the Bedrock client's explicit limits, and a broken resume is `failed`."""
 import asyncio
 
 import pytest

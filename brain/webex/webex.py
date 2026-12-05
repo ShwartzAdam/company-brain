@@ -18,7 +18,6 @@ class Fact(BaseModel):
 
 
 class AccessDecision(BaseModel):
-    """Observed facts, actions actually taken, recommended next steps, the blocker, the status (spec 6.5)."""
     status: Literal["completed", "blocked", "pending", "needs_human", "failed"]
     blocker: Literal["seat_limit", "needs_approval", "none"] = "none"
     blocking_reason: str = ""

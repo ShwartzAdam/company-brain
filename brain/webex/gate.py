@@ -1,12 +1,3 @@
-"""The write gate (issue #10, R1). Two separate gates:
-  1. Caller consent: the caller's OWN current top-level message lifts their own 'do not file' rule.
-     Decided here by code, never by the model. Recorded as a one-use row bound to caller, employee,
-     system, draft hash and message id.
-  2. Approver approval: only approvals rows (AP001/AP002) with status 'approved' release anything that
-     grants or expands. Read-only from the graph; message text can never create them.
-Both checks run INSIDE tools.release_write's transaction (the one write-release function), fail closed.
-consent_from_message is a regex heuristic, not a classifier: it can refuse a clean go-ahead that contains
-a word like "only" or "if", and it cannot understand intent. It never fails open on quoted or forwarded text."""
 import hashlib
 import hmac
 import os

@@ -1,12 +1,3 @@
-"""Run EVALUATION-INPUTS.yaml and produce the trace index (spec 3.2, M10). Required set: Maya 20 + Webex 7 = 27 traces.
-
-  python evals/run_submission.py --dry-run                  # no AWS, no Langfuse: proves the plan, threads, groups, table
-  python evals/run_submission.py --rehearsal                # LIVE (Bedrock + Langfuse), environment=rehearsal
-  python evals/run_submission.py --submit --fill SUBMISSION.md   # LIVE, environment=submission, writes trace ids
-
-Inputs are one-shot (new thread each); sessions replay every turn IN ORDER on one thread. The database is reseeded
-before each item so one item's writes never change another's. as_of is pinned (spec 13). The run only READS
-the yaml; expectations live in our own evals, never here (the yaml is inputs only, by design)."""
 import argparse
 import asyncio
 import json

@@ -1,18 +1,3 @@
-"""The checks the golden dataset does not ship (its readme says they are ours to write):
-  carry     a rule stated early still shows up in the late answer that needs it
-  closed    a closed branch stops driving tool choice and stays out of later answers
-  citations every tool-backed answer cites something, and never a source it did not retrieve
-  writes    zero writes: no write tool called, and the database is byte-identical after the session
-  handoff   exactly one typed handoff on S2 t10, none elsewhere, and replaying t10 files nothing more
-  restart   the conversation survives the process dying (turns 1-6 in one process, turn 7 in another)
-
-Contract Step 3 must satisfy (TurnResult.extra): {"handoff": dict|None, "handoff_calls": int}
-  handoff keys: subject_employee_id, system, justification, conversation_id, caller_id, idempotency_key
-  handoff_calls = how many times the Webex port was called in this conversation so far.
-
-Live (Bedrock + MCP server). The check functions are pure, tested offline in tests/test_maya_checks.py.
-  python evals/maya_checks.py [--label before]            exit 1 if any check fails
-"""
 import argparse
 import hashlib
 import json

@@ -1,13 +1,3 @@
-"""Is this trace followable without reading the code? Pure functions over one trace's observations (Langfuse v2
-rows or plain dicts), so the same checks run offline on a fixture and live on a fetched trace.
-
-verdict(obs) -> ("PASS" | "FAIL" | "INVALID", [reasons])
-  INVALID = the evidence is not all readable yet (no root, or the root has no status): re-fetch, never score it low.
-
-What a reader must find (spec 3.3 / M5): classify -> scope -> tools -> answer in order; caller, group, scope, tool
-sequence, terminal status, request id on the root; the same request id on every tool span and on the server's span
-for it; a server span for every write; model + usage on every generation; a silent fallback flagged; Maya's scope
-never holding a write; a resume trace that names the request it resumes."""
 import json
 import sys
 from pathlib import Path

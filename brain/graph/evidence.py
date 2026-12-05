@@ -32,8 +32,6 @@ def shrink(result, limit: int = EVIDENCE_CHARS):
 
 
 def _drop_repeated_rows(ev: list) -> list:
-    """The same document chunk returned by two searches in one turn is shown once. Each result's share of the budget was split
-    over every row, so repeats shrank every row to a short prefix and cut the facts (S9 t1: 'April 1' was cut off)."""
     seen, out = set(), []
     for e in ev:
         res = e["result"]

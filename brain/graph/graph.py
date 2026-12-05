@@ -63,8 +63,6 @@ _ROW_FACT = re.compile(r"^(?:" + "|".join(get_args(Intent)) + r"): ")
 
 
 def _union(old, new, cap: int | None = MAX_FACTS):
-    """Over the cap, the OLDEST tool-row lines go first: the user's own facts (start date, location, amounts) are few and were
-    being pushed out of a long session by row lines (S2 t12 lost 'Israel' and the start date). Constraints use cap=None."""
     out = list(dict.fromkeys([*(old or []), *(new or [])]))
     if not cap or len(out) <= cap:
         return out

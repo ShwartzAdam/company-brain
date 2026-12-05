@@ -1,6 +1,3 @@
-"""The Maya -> Webex handoff (spec 6.5). Maya never files: she emits this typed object, and the Webex
-side (Step 4) acts on it. Adapted from the lesson 10 homework's WebexPort. Application code creates the
-handoff, never the model; the key makes a replay a no-op."""
 from typing import Literal, Protocol
 
 from pydantic import BaseModel

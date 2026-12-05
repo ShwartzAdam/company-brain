@@ -194,10 +194,6 @@ def search(query: str, caller_id: str, k: int = 5, corpus: str | None = None, os
 
 
 def _with_more_of_top(hits: list, query: str, caller_id: str, q, n: int = 3) -> list:
-    """Variant c returns one chunk per document. For a long document the best chunk can be the wrong section: S9 t1 got
-    the career-paths chunk of making-a-career.md, while the promotion calendar and eligibility sit in 'Promotion Process',
-    which BM25 ranks 4th among that document's chunks (checked on the index). So the top document also contributes its
-    next `n` chunks (BM25 on the query, same audience filter, no model call). Short documents are one chunk: nothing added."""
     if not hits:
         return hits
     top = hits[0]["_source"]
