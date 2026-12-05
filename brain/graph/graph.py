@@ -122,7 +122,7 @@ async def classify(state: State, config) -> dict:
         fallbacks.append("go_ahead_needs_no_lookup")
     top = gate.top_level(state["message"])
     if (not plan.refuse and not plan.closes_topic and _SEAT.search(top)
-            and (plan.intent == "ticket_status" or (plan.intent == "policy_question" and _MONEY.search(top)))):
+            and (plan.intent == "ticket_status" or (plan.intent in ("policy_question", "subscription_review") and _MONEY.search(top)))):
         plan.intent, plan.requires_tools = "subscription_review", True
         plan.lookups_needed = [*plan.lookups_needed, "the subscription's seat limit, active seats and annual cost"]
         fallbacks.append("seat_question_is_subscription_review")

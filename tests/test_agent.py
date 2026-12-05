@@ -904,3 +904,11 @@ def test_forced_checklist_lookup_uses_the_employee_whose_tasks_were_fetched_not_
     r = turn("E004", "What's still open on her checklist after that?", "t-e14", tmp_path, "UG_HR")
     assert "employee_from_facts:['E001']" in r.extra["fallbacks"]
     assert "forced_list_onboarding_tasks" in r.extra["fallbacks"]
+def test_finance_seat_question_labelled_subscription_review_without_tools_still_looks_up(scripted, hits, tmp_path):
+    scripted(plan("other", False, relevant_constraints=["Q3 SaaS freeze"]), "Noted.")
+    turn("E004", "Keep the Q3 SaaS freeze in mind.", "t-fin2", tmp_path, "UG_HR")
+    scripted(plan("subscription_review", False), '{"tool":"check_software_subscription","args":{"software":"Webex"}}',
+             '{"done":true}', "Finance approval is needed above 7,500.")
+    r = turn("E004", "Given the freeze, does adding a seat need Finance?", "t-fin2", tmp_path, "UG_HR")
+    assert "seat_question_is_subscription_review" in r.extra["fallbacks"]
+    assert "check_software_subscription" in r.tool_sequence
