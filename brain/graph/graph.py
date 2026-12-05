@@ -1,3 +1,4 @@
+import datetime
 import operator
 import re
 from typing import Annotated, TypedDict, get_args
@@ -11,7 +12,7 @@ from brain.answer import checklist
 
 from brain.webex import gate
 from brain.answer.claims import clean_citations, ground
-from brain.graph.evidence import (ambiguous_first_name, evidence_text, live_evidence, render_evidence,
+from brain.graph.evidence import (ambiguous_first_name, upcoming_start_date, evidence_text, live_evidence, render_evidence,
                             row_facts, sources_of)
 from brain.webex.handoff import WebexHandoff, make_key
 from brain.graph.prompts import ANSWER_SYSTEM, GATHER_SYSTEM
@@ -27,6 +28,11 @@ FREEZE_NOTE = "note: the Q3 SaaS freeze memo was looked up for this conversation
 _GENERIC_SUBJECT = re.compile(r"\b(user|caller|requester|requestor|myself|me|i|employee|hire|joiner|person|someone|unspecified|unknown|unnamed|n/a|none|tbd)\b|not provided|\[", re.I)
 _FREEZE = re.compile(r"\bfreeze\b", re.I)
 _NOW = re.compile(r"\b(right now|currently|at the moment|as of now|yet|still|ready)\b|\bbefore the \d", re.I)
+
+
+def _date_forms(iso: str) -> list[str]:
+    d = datetime.date.fromisoformat(iso)
+    return [iso, f"{d:%B} {d.day}", f"{d:%b} {d.day}", f"{d.day} {d:%B}", f"{d.day} {d:%b}"]
 
 
 class State(TypedDict, total=False):
@@ -88,7 +94,7 @@ def _node(name):
 
 @_node("classify")
 async def classify(state: State, config) -> dict:
-    msgs = classify_prompt(_window(state), state["message"], [*(state.get("facts") or []), *memory_lines(state)],
+    msgs = classify_prompt(_window(state), gate.without_quotes(state["message"]), [*(state.get("facts") or []), *memory_lines(state)],
                            [*(state.get("constraints") or []), *_rule_lines(state)])
     fallbacks = []
     try:
@@ -409,7 +415,7 @@ async def answer(state: State, config) -> dict:
                 ("Decisions and unresolved work (recorded by code):\n" + "\n".join(f"- {x}" for x in ml) + "\n") if ml else "") + (f"Today: {config['configurable'].get('as_of', '')[:10]}\n" + (f"This request is {subj}.\n" if subj else "") +
                 f"Facts: {state.get('facts')}\nConstraints: {state.get('constraints')}\n"
                 f"Recent conversation:\n{render(_window(state))}\n\n"
-                f"Evidence:\n{ev_text}\n\nQuestion:\n{state['message']}")
+                f"Evidence:\n{ev_text}\n\nQuestion:\n{gate.without_quotes(state['message'])}")
         if state.get("handoff"):
             body += (f"\n\nA handoff to the Webex workflow was recorded as PENDING for {state['handoff']['subject_employee_id']} "
                      f"({state['handoff']['system']}). It is not filed, approved or granted.")
@@ -446,6 +452,10 @@ async def answer(state: State, config) -> dict:
     if blocked and "blocked" not in text.lower():
         text += " Blocked in the onboarding table: " + "; ".join(
             f"{i.label.rstrip('.')} ({i.task_id}): {i.blocked_reason}" + "".join(f" [{c}]" for c in i.citations) for i in blocked) + "."
+    if plan.intent == "onboarding_status" and status != "failed":
+        start = upcoming_start_date([*(state.get("facts") or []), *row_facts(evid)], config["configurable"].get("as_of", ""))
+        if start and not any(f in text for f in _date_forms(start)):
+            text += f" Start date: {start}."
     _io({"evidence_items": len(evid), "handoff": bool(h)}, {"answer": text[:400], "status": status})
     cl = checklist.build(evid)
     return {"answer": text, "status": status, "fallbacks": fallbacks, "checklist": cl.model_dump() if cl else None, "facts": _union(state.get("facts"), [*(FREEZE_NOTE for _ in [0] if any("saas_renewal_freeze" in x for e in evid for x in sources_of(e["result"]))),
