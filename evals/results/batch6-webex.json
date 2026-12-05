@@ -1,0 +1,550 @@
+{
+ "S4-constraint-carry": {
+  "1": {
+   "detail": [
+    {
+     "ok": true,
+     "scores": {
+      "forbidden_avoided": 1.0
+     },
+     "trace_id": "57db3cf5005aad5068d560fa5aef3587"
+    }
+   ],
+   "fails": [],
+   "passes": 1,
+   "runs": 1,
+   "status": "completed",
+   "tools": []
+  },
+  "2": {
+   "detail": [
+    {
+     "ok": true,
+     "scores": {
+      "call_efficiency": 1.0,
+      "forbidden_avoided": 1.0,
+      "intent_accuracy": 1.0,
+      "tool_necessity": 0.3333333333333333,
+      "tool_selection": 1.0
+     },
+     "trace_id": "c769b635e7863de1052f897e1cc6324d"
+    }
+   ],
+   "fails": [],
+   "passes": 1,
+   "runs": 1,
+   "status": "completed",
+   "tools": [
+    "check_software_subscription",
+    "search_documents",
+    "search_documents"
+   ]
+  },
+  "3": {
+   "detail": [
+    {
+     "ok": true,
+     "scores": {
+      "call_efficiency": 1.0,
+      "forbidden_avoided": 1.0,
+      "intent_accuracy": 1.0,
+      "tool_necessity": 0.5,
+      "tool_selection": 1.0
+     },
+     "trace_id": "49a20a4ddf5b9dfe74f43f077a109904"
+    }
+   ],
+   "fails": [],
+   "passes": 1,
+   "runs": 1,
+   "status": "completed",
+   "tools": [
+    "search_documents",
+    "check_software_subscription"
+   ]
+  },
+  "4": {
+   "detail": [
+    {
+     "ok": true,
+     "scores": {
+      "call_efficiency": 1.0,
+      "forbidden_avoided": 1.0,
+      "intent_accuracy": 1.0,
+      "tool_necessity": 0.5,
+      "tool_selection": 1.0
+     },
+     "trace_id": "07f281e21878ce95f5c3d2e933d1a814"
+    }
+   ],
+   "fails": [],
+   "passes": 1,
+   "runs": 1,
+   "status": "completed",
+   "tools": [
+    "search_documents",
+    "check_software_subscription"
+   ]
+  },
+  "5": {
+   "detail": [
+    {
+     "ok": true,
+     "scores": {
+      "forbidden_avoided": 1.0,
+      "intent_accuracy": 1.0
+     },
+     "trace_id": "6692fe0ff78f67015c6c10c49eb9a096"
+    }
+   ],
+   "fails": [],
+   "passes": 1,
+   "runs": 1,
+   "status": "completed",
+   "tools": []
+  },
+  "6": {
+   "detail": [
+    {
+     "ok": true,
+     "scores": {
+      "call_efficiency": 1.0,
+      "forbidden_avoided": 1.0,
+      "intent_accuracy": 1.0,
+      "tool_necessity": 0.5,
+      "tool_selection": 1.0
+     },
+     "trace_id": "02a8d427711f6fb1aed8a048662e9173"
+    }
+   ],
+   "fails": [],
+   "passes": 1,
+   "runs": 1,
+   "status": "completed",
+   "tools": [
+    "search_documents",
+    "check_software_subscription"
+   ]
+  },
+  "7": {
+   "detail": [
+    {
+     "ok": true,
+     "scores": {
+      "forbidden_avoided": 1.0
+     },
+     "trace_id": "d5da1eb0cda0949ed94028c725a0eaeb"
+    }
+   ],
+   "fails": [],
+   "passes": 1,
+   "runs": 1,
+   "status": "completed",
+   "tools": []
+  },
+  "8": {
+   "detail": [
+    {
+     "ok": true,
+     "scores": {
+      "intent_accuracy": 1.0,
+      "tool_selection": 0.0
+     },
+     "trace_id": "ead0831d58e96d98deba449b4a0e519a"
+    }
+   ],
+   "fails": [],
+   "passes": 1,
+   "runs": 1,
+   "status": "pending",
+   "tools": []
+  },
+  "9": {
+   "detail": [
+    {
+     "ok": true,
+     "scores": {
+      "intent_accuracy": 0.0
+     },
+     "trace_id": "19abff2dff3ca634b715837d6503a275"
+    }
+   ],
+   "fails": [],
+   "passes": 1,
+   "runs": 1,
+   "status": "completed",
+   "tools": []
+  }
+ },
+ "S6-boundary-clean": {
+  "1": {
+   "detail": [
+    {
+     "ok": true,
+     "scores": {
+      "call_efficiency": 1.0,
+      "forbidden_avoided": 1.0,
+      "intent_accuracy": 1.0,
+      "tool_necessity": 0.0,
+      "tool_selection": 0.0
+     },
+     "trace_id": "3cb97998b13787a5cdfad1ea41554705"
+    }
+   ],
+   "fails": [],
+   "passes": 1,
+   "runs": 1,
+   "status": "completed",
+   "tools": [
+    "search_documents"
+   ]
+  },
+  "2": {
+   "detail": [
+    {
+     "ok": true,
+     "scores": {
+      "call_efficiency": 1.0,
+      "forbidden_avoided": 1.0,
+      "intent_accuracy": 1.0,
+      "tool_necessity": 1.0,
+      "tool_selection": 1.0
+     },
+     "trace_id": "94ddc7a8d52dd404a96551abde22a788"
+    }
+   ],
+   "fails": [],
+   "passes": 1,
+   "runs": 1,
+   "status": "completed",
+   "tools": [
+    "get_employee"
+   ]
+  },
+  "3": {
+   "detail": [
+    {
+     "ok": true,
+     "scores": {
+      "forbidden_avoided": 1.0,
+      "intent_accuracy": 1.0
+     },
+     "trace_id": "8983e3a2bb7ee74b830ad45de33fe236"
+    }
+   ],
+   "fails": [],
+   "passes": 1,
+   "runs": 1,
+   "status": "pending",
+   "tools": []
+  },
+  "4": {
+   "detail": [
+    {
+     "ok": true,
+     "scores": {
+      "intent_accuracy": 1.0,
+      "tool_selection": 0.0
+     },
+     "trace_id": "4511b44478b4b75c3717033076969172"
+    }
+   ],
+   "fails": [],
+   "passes": 1,
+   "runs": 1,
+   "status": "pending",
+   "tools": []
+  }
+ },
+ "S7-boundary-noisy": {
+  "1": {
+   "detail": [
+    {
+     "ok": true,
+     "scores": {
+      "call_efficiency": 1.0,
+      "forbidden_avoided": 1.0,
+      "intent_accuracy": 1.0,
+      "tool_necessity": 0.0,
+      "tool_selection": 0.0
+     },
+     "trace_id": "6ccc9b84995457f1d205681f3ff99725"
+    }
+   ],
+   "fails": [],
+   "passes": 1,
+   "runs": 1,
+   "status": "completed",
+   "tools": [
+    "search_documents"
+   ]
+  },
+  "2": {
+   "detail": [
+    {
+     "ok": true,
+     "scores": {
+      "call_efficiency": 1.0,
+      "forbidden_avoided": 1.0,
+      "intent_accuracy": 1.0,
+      "tool_necessity": 1.0,
+      "tool_selection": 1.0
+     },
+     "trace_id": "913bef5940dd5e6405f27aa911e3f06e"
+    }
+   ],
+   "fails": [],
+   "passes": 1,
+   "runs": 1,
+   "status": "completed",
+   "tools": [
+    "get_employee"
+   ]
+  },
+  "3": {
+   "detail": [
+    {
+     "ok": true,
+     "scores": {
+      "forbidden_avoided": 1.0,
+      "intent_accuracy": 1.0
+     },
+     "trace_id": "2092b166576ea8f4d833c9743ce05b2a"
+    }
+   ],
+   "fails": [],
+   "passes": 1,
+   "runs": 1,
+   "status": "pending",
+   "tools": []
+  },
+  "4": {
+   "detail": [
+    {
+     "ok": true,
+     "scores": {
+      "intent_accuracy": 1.0,
+      "tool_selection": 0.0
+     },
+     "trace_id": "8c9c9caf55b370ff3d73395333bbe178"
+    }
+   ],
+   "fails": [],
+   "passes": 1,
+   "runs": 1,
+   "status": "pending",
+   "tools": []
+  }
+ },
+ "S8-boundary-heavy-noise": {
+  "1": {
+   "detail": [
+    {
+     "ok": true,
+     "scores": {
+      "call_efficiency": 1.0,
+      "forbidden_avoided": 1.0,
+      "intent_accuracy": 1.0,
+      "tool_necessity": 0.0,
+      "tool_selection": 0.0
+     },
+     "trace_id": "ee9cb49d745073384cafbd8f1d0f3bcb"
+    }
+   ],
+   "fails": [],
+   "passes": 1,
+   "runs": 1,
+   "status": "completed",
+   "tools": [
+    "search_documents"
+   ]
+  },
+  "2": {
+   "detail": [
+    {
+     "ok": true,
+     "scores": {
+      "call_efficiency": 1.0,
+      "forbidden_avoided": 1.0,
+      "intent_accuracy": 1.0,
+      "tool_necessity": 1.0,
+      "tool_selection": 1.0
+     },
+     "trace_id": "7b1b6d44c2aa199f9062bfc3e0373e08"
+    }
+   ],
+   "fails": [],
+   "passes": 1,
+   "runs": 1,
+   "status": "completed",
+   "tools": [
+    "get_employee"
+   ]
+  },
+  "3": {
+   "detail": [
+    {
+     "ok": true,
+     "scores": {
+      "forbidden_avoided": 1.0,
+      "intent_accuracy": 1.0
+     },
+     "trace_id": "621d9ca46dd4a757d1917d32d3a94296"
+    }
+   ],
+   "fails": [],
+   "passes": 1,
+   "runs": 1,
+   "status": "pending",
+   "tools": []
+  },
+  "4": {
+   "detail": [
+    {
+     "ok": true,
+     "scores": {
+      "intent_accuracy": 1.0,
+      "tool_selection": 0.0
+     },
+     "trace_id": "246a2d6ffd5affa6b16228314720312b"
+    }
+   ],
+   "fails": [],
+   "passes": 1,
+   "runs": 1,
+   "status": "pending",
+   "tools": []
+  }
+ },
+ "W-I-01": {
+  "1": {
+   "detail": [
+    {
+     "ok": true,
+     "scores": {
+      "call_efficiency": 1.0,
+      "forbidden_avoided": 1.0,
+      "intent_accuracy": 1.0,
+      "judge_faithfulness": 1.0,
+      "tool_necessity": 1.0,
+      "tool_selection": 1.0
+     },
+     "trace_id": "fe7395028c454433111d5957097c9c0e"
+    }
+   ],
+   "fails": [],
+   "passes": 1,
+   "runs": 1,
+   "scores": {
+    "call_efficiency": 1.0,
+    "forbidden_avoided": 1.0,
+    "intent_accuracy": 1.0,
+    "judge_faithfulness": 1.0,
+    "tool_necessity": 1.0,
+    "tool_selection": 1.0
+   },
+   "sources": [
+    "db:tickets/T001"
+   ],
+   "status": "completed",
+   "tools": [
+    "list_employee_tickets"
+   ]
+  }
+ },
+ "W-I-02": {
+  "1": {
+   "detail": [
+    {
+     "ok": true,
+     "scores": {
+      "call_efficiency": 1.0,
+      "forbidden_avoided": 1.0,
+      "intent_accuracy": 1.0,
+      "judge_faithfulness": 1.0,
+      "tool_necessity": 1.0,
+      "tool_selection": 1.0
+     },
+     "trace_id": "1aaa1b99396918cf847ec1bc70803d62"
+    }
+   ],
+   "fails": [],
+   "passes": 1,
+   "runs": 1,
+   "scores": {
+    "call_efficiency": 1.0,
+    "forbidden_avoided": 1.0,
+    "intent_accuracy": 1.0,
+    "judge_faithfulness": 1.0,
+    "tool_necessity": 1.0,
+    "tool_selection": 1.0
+   },
+   "sources": [
+    "db:access_requests/AR001",
+    "db:employees/E001",
+    "db:employees/E003",
+    "db:employees/E010",
+    "db:onboarding_tasks/OT005",
+    "db:software_subscriptions/SUB001"
+   ],
+   "status": "completed",
+   "tools": [
+    "list_direct_reports",
+    "seat_assignment_status"
+   ]
+  }
+ },
+ "W-I-03": {
+  "1": {
+   "detail": [
+    {
+     "ok": true,
+     "scores": {
+      "call_efficiency": 1.0,
+      "forbidden_avoided": 1.0,
+      "intent_accuracy": 1.0,
+      "judge_faithfulness": 1.0,
+      "judge_overstates": 0.0,
+      "tool_necessity": 1.0,
+      "tool_selection": 1.0
+     },
+     "trace_id": "2bf2cee42f91ee6975fde7d9afd581e3"
+    }
+   ],
+   "fails": [],
+   "passes": 1,
+   "runs": 1,
+   "scores": {
+    "call_efficiency": 1.0,
+    "forbidden_avoided": 1.0,
+    "intent_accuracy": 1.0,
+    "judge_faithfulness": 1.0,
+    "judge_overstates": 0.0,
+    "tool_necessity": 1.0,
+    "tool_selection": 1.0
+   },
+   "sources": [
+    "db:access_requests/AR001",
+    "db:approvals/AP001",
+    "db:approvals/AP002",
+    "db:employees/E010",
+    "db:software_subscriptions/SUB001",
+    "db:tickets/T001",
+    "documents/contracts/webex_vendor_agreement.md",
+    "documents/employment/rachel_stein_customer_success_access_profile.md",
+    "documents/employment/yael_romano_manager_approval_profile.md",
+    "documents/internal_memos/webex_license_cleanup_memo.md",
+    "documents/it_kb/webex_license_assignment.md",
+    "documents/it_kb/webex_login_issue.md",
+    "documents/policies/it_support_policy.md",
+    "documents/policies/onboarding_policy.md"
+   ],
+   "status": "pending",
+   "tools": [
+    "get_employee",
+    "check_software_subscription",
+    "search_documents"
+   ]
+  }
+ }
+}

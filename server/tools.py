@@ -1,5 +1,6 @@
 import contextvars
 import difflib
+import re
 
 from brain import config
 
@@ -22,7 +23,21 @@ CORPORA = ("contracts", "employment", "handbook", "internal_memos", "it_kb", "ma
 def search_documents(query: str, caller_id: str, corpus: str | None = None, k: int = config.SEARCH_K) -> list[dict]:
     if corpus not in CORPORA:
         corpus = None
-    return retrieval.search(query, caller_id, k=k, corpus=corpus)
+    k = max(k, config.SEARCH_K)
+    out = retrieval.search(query, caller_id, k=k, corpus=corpus)
+    if corpus and not _name_hits(out, query):
+        wider = retrieval.search(query, caller_id, k=k, corpus=None)
+        if _name_hits(wider, query):
+            return wider
+    return out
+
+
+_GENERIC = {"what", "does", "that", "this", "with", "from", "about", "need", "needs", "have", "which", "when", "where", "policy", "document"}
+
+
+def _name_hits(rows: list[dict], query: str) -> int:
+    words = set(re.findall(r"[a-z]{4,}", query.lower())) - _GENERIC
+    return sum(any(w in str(r.get("source", "")).lower() for w in words) for r in rows)
 
 
 def get_employee(query: str) -> list[dict]:
@@ -49,12 +64,16 @@ def check_software_subscription(software: str, seats_to_add: int | None = None) 
         "WHERE lower(sys.system_name) LIKE lower(?) OR lower(v.vendor_name) LIKE lower(?) "
         "ORDER BY sys.system_name", (like, like))
     order = ["subscription_id", "system_name", "vendor_name", "contract_id", "seat_limit", "active_seats", "over_limit",
-             "annual_cost", "annual_cost_above_threshold", "cost_per_seat", "seats_available", "status", "renewal_date"] + (["seats_to_add", "expansion_cost", "expansion_above_threshold"] if seats_to_add else [])
+             "annual_cost", "annual_cost_above_threshold", "cost_per_seat", "seats_available", "expansion_approvals", "status", "renewal_date"] + (["seats_to_add", "expansion_cost", "expansion_above_threshold"] if seats_to_add else [])
     for s in out:
         s["seats_available"] = s["seat_limit"] - s["active_seats"]
         s["over_limit"] = s["active_seats"] > s["seat_limit"]
         # ponytail: per-seat price is annual_cost / seat_limit; use the contract's unit price if the data ever carries one.
         s["annual_cost_above_threshold"] = (s["annual_cost"] or 0) > config.Q3_APPROVAL_THRESHOLD
+        s["expansion_approvals"] = [f"{a['approval_id']} ({a['request_type']}, approver {a['approver_id']}, {a['status']}): {a['decision_reason']}" for a in db.rows(
+            "SELECT a.approval_id, a.request_type, a.approver_id, a.status, a.decision_reason FROM approvals a JOIN access_requests r ON a.request_id = r.request_id "
+            "JOIN systems sys ON r.system_id = sys.system_id WHERE a.request_type = 'subscription_expansion' AND sys.system_name = ? "
+            "ORDER BY a.approval_id", (s["system_name"],))]
         s["cost_per_seat"] = round((s["annual_cost"] or 0) / s["seat_limit"], 2) if s["seat_limit"] else None
         if seats_to_add:
             s["seats_to_add"] = seats_to_add
@@ -153,7 +172,10 @@ def _system(name: str) -> dict:
 
 
 def _allowed_actor(caller_id: str, employee_id: str) -> bool:
-    if caller_id == employee_id or people.is_manager(caller_id):
+    if caller_id == employee_id:
+        return True
+    boss = db.rows("SELECT manager_id FROM employees WHERE employee_id = ?", (employee_id,))
+    if boss and boss[0]["manager_id"] == caller_id:
         return True
     r = db.rows("SELECT user_group_id FROM employees WHERE employee_id = ?", (caller_id,))
     return bool(r) and r[0]["user_group_id"] in ("UG_HR", "UG_IT")
@@ -236,6 +258,37 @@ def request_approval(caller_id: str, approval_id: str, consent_id: str, conversa
             return approval_id, {"status": "pending", "transitioned": True}
         return approval_id, {"status": r["status"], "transitioned": False}
     return release_write("approval_request", f"ap:{approval_id}:{conversation_id}", as_of, fn)
+
+
+def list_my_approvals(caller_id: str) -> list[dict]:
+    return _cite(db.rows("SELECT a.approval_id, a.request_id, a.status, a.decision_reason, q.employee_id, e.full_name, "
+                         "s.system_name FROM approvals a JOIN access_requests q ON a.request_id = q.request_id "
+                         "JOIN employees e ON q.employee_id = e.employee_id JOIN systems s ON q.system_id = s.system_id "
+                         "WHERE a.approver_id = ? AND a.status = 'pending' ORDER BY a.approval_id", (caller_id,)),
+                 "approvals", "approval_id")
+
+
+def decide_approval(caller_id: str, approval_id: str, decision: str, conversation_id: str, as_of: str) -> dict:
+    if decision not in ("approved", "rejected"):
+        raise ValueError("decision must be 'approved' or 'rejected'")
+    a = db.rows("SELECT approver_id, status FROM approvals WHERE approval_id = ?", (approval_id,))
+    if not a:
+        raise ValueError(f"no approval {approval_id!r}")
+    if a[0]["approver_id"] != caller_id:
+        raise PermissionError(f"{caller_id} is not the approver of {approval_id}")
+    if a[0]["status"] == decision:
+        return {"replayed": True, "entity_id": approval_id, "status": decision}
+    if a[0]["status"] != "pending":
+        raise ValueError(f"{approval_id} is already {a[0]['status']}: only a pending approval can be decided")
+
+    def fn(c):
+        c.execute("UPDATE approvals SET status = ? WHERE approval_id = ? AND status = 'pending'", (decision, approval_id))
+        ev = _next_id(c, "audit_log", "event_id", "EV")
+        c.execute("INSERT INTO audit_log (event_id, entity_type, entity_id, event_type, actor_employee_id, "
+                  "created_at, notes) VALUES (?,?,?,?,?,?,?)",
+                  (ev, "approval", approval_id, f"approval_{decision}", caller_id, as_of, conversation_id))
+        return approval_id, {"status": decision}
+    return release_write("approval_decision", f"dec:{approval_id}", as_of, fn)
 
 
 def release_access(caller_id: str, request_id: str, consent_id: str, conversation_id: str, as_of: str) -> dict:

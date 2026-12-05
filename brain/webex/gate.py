@@ -10,9 +10,14 @@ DDL = """CREATE TABLE IF NOT EXISTS consents (
 
 _CUT = re.compile(r"^\s*(-{2,}\s*(forwarded|copied|original)|from:|on .{0,80} wrote:|sent from|"
                   r"old template|confidential)", re.I)
-_YES = re.compile(r"go ahead|file it|i'?m saying so|i am saying so|you may file|"
+_YES = re.compile(r"go ahead\b(?!\s+of\b)(?!\s+(?:and\s+)?(?:tell|explain|draft|show|summari[sz]e|list|check|look|write|give|find|read|describe)\b)|file it|i'?m saying so|i am saying so|you may file|"
                   r"file (?:the |her |his |\w+'?s? ).{0,40}request", re.I)
-_NO = re.compile(r"\b(unless|until|till|if|when|before|wait|not|don'?t|dont|never|later|text only|only)\b", re.I)
+_NO = re.compile(r"\b(unless|until|till|if|when|once|after|before|wait|hold|not|don'?t|dont|never|later|text only|only)\b", re.I)
+_NT = re.compile(r"n't\b", re.I)
+
+
+def _plain(text: str) -> str:
+    return text.replace("\u2019", "'").replace("\u2018", "'")
 
 
 def consent_token(caller_id: str, employee_id: str, system: str, message_id: str, draft: str) -> str:
@@ -43,8 +48,11 @@ def without_quotes(message: str) -> str:
 
 
 def consent_from_message(message: str) -> bool:
-    for s in re.split(r"[.!?\n]+", top_level(message)):
-        if _YES.search(s) and not _NO.search(s):
+    for s in re.findall(r"[^.!?\n]+[.!?]*", _plain(top_level(message))):
+        if s.rstrip().endswith("?"):
+            continue
+        if (_YES.search(s) and not _NO.search(s)
+                and not any(_YES.search(c) and _NT.search(c) for c in re.split(r"[,;:]", s))):
             return True
     return False
 
@@ -61,7 +69,7 @@ def self_request(message: str) -> bool:
 
 
 def blocks_filing(constraints) -> bool:
-    return any(_BLOCK.search(c) for c in constraints or [])
+    return any(_BLOCK.search(_plain(c)) for c in constraints or [])
 
 
 def insert_consent(c, message_id: str, caller_id: str, employee_id: str, system: str, draft: str, as_of: str) -> None:

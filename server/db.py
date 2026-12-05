@@ -1,4 +1,7 @@
+import os
 import sqlite3
+import tempfile
+from pathlib import Path
 
 from brain import config
 
@@ -10,8 +13,15 @@ EXTRA = """CREATE TABLE IF NOT EXISTS write_keys (
 """ + gate.DDL + ";"
 
 
+def _may_wipe(p: Path) -> bool:
+    ok = (config.ROOT / "state", Path(tempfile.gettempdir()), Path("/tmp"), Path("/private/tmp"))
+    return os.getenv("BRAIN_ALLOW_RESET") == "1" or any(p.resolve().is_relative_to(d.resolve()) for d in ok)
+
+
 def reset_db(path=None) -> None:
-    p = path or config.DB_PATH
+    p = Path(path or config.DB_PATH)
+    if not _may_wipe(p):
+        raise RuntimeError(f"refusing to wipe {p}: not under state/ or a temp dir (set BRAIN_ALLOW_RESET=1 to override)")
     p.parent.mkdir(parents=True, exist_ok=True)
     p.unlink(missing_ok=True)
     c = sqlite3.connect(p)

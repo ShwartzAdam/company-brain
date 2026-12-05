@@ -36,3 +36,9 @@ def extract_rules(evidence: list) -> list[dict]:
                                 supersedes_usd=int(old["usd"].replace(",", "")) if old else None,
                                 source=str(part["source"])).model_dump())
     return out
+
+
+def unparsed_memo(evidence: list) -> bool:
+    read = any("saas_renewal_freeze" in str(part.get("source", ""))
+               for e in evidence for part in (e["result"] if isinstance(e.get("result"), list) else []) if isinstance(part, dict))
+    return read and not extract_rules(evidence)

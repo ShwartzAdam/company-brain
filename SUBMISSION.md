@@ -112,7 +112,8 @@ blank if you did not run it.
 
 ## 6. Anything I should know
 
-Two or three sentences, optional. Known gaps, a deliberate deviation and why, something you
-would do differently. Honesty here costs nothing and helps — a stated limitation reads better
-than one discovered while marking.
+Known gaps, stated plainly. The final 27-trace rehearsal and the `--submit` run have not been done on the frozen code. The last 3-run live replay (batch4: 157 of 165 turn-runs over S1 to S10 and the Webex cases) is on code older than the final evidence-budget change; batch6 ran one run per turn on the final commit and passed 53 of 55 (failures: S1 t4, S9 t1, both known flaky), and the offline suite is at 387. The answer judges are not calibrated on real answers.
 
+What still fails or flickers in replay, with the cause I saw in Langfuse: S2 t2, S3 t5, S4 t7, S7 t1 and S1 t4 pass 1 or 2 of 3 runs, because the answer model sometimes drops a fact or the planner takes a different lookup path (S2 t2 and S7 t1 were also hit by evidence passages cut to about 100 characters; the last change addresses that and both passed in the single run of batch6). S1 t3 expects no lookup where the planner makes one; the answer is right either way and the tool-use check is dropped on purpose. S9 t1 and t3 passed in the last replays, but with 3 runs that is not proof, and the id guard still checks only the E-number format.
+
+Design limits: the consent check and the answer guard are word lists, so unusual phrasings can get through, and a re-ask guard repairs three known bad answer shapes only. The signed approvals, not the word lists, are what stop a write. The UI has no login (any caller can be picked), the signing secret is shared by the app and the server, and the system runs on one machine with SQLite. Memory is a capped list and the model sees only the last two user turns. Injected text is wrapped as data in the evidence only; a pasted note with orders sits in the question. In the S10 injection case no run obeyed it and no write tool is in that scope, and after the re-ask guard the assistant summarises the note, though it often opens by saying it cannot follow the orders.
