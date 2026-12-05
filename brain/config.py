@@ -28,6 +28,10 @@ def ingest_variant() -> str:
     return os.getenv("INGEST_VARIANT", "b")
 
 
+def forced_off() -> set[str]:
+    return {n.strip() for n in os.getenv("FORCED_OFF", "").split(",") if n.strip()}
+
+
 SEARCH_K = 8
 MCP_HOST, MCP_PORT = "127.0.0.1", int(os.getenv("MCP_PORT", "9890"))
 MCP_URL = f"http://{MCP_HOST}:{MCP_PORT}/mcp"

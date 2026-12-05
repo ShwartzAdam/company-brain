@@ -18,21 +18,14 @@ from brain.webex.handoff import WebexHandoff, make_key
 from brain.graph.prompts import ANSWER_SYSTEM, GATHER_SYSTEM
 from brain.graph.plan import CLASSIFY_SYSTEM, PLAN_SCHEMA, Intent, TurnPlan, classify_prompt, parse_plan, render, window
 from brain.answer.rules import Rule, extract_rules, unparsed_memo
+from brain.graph.rules import FREEZE_NOTE, _DEVICE, apply_forced_rules
 from brain.graph.scope import LOADOUTS, WRITE_TOOLS, select_tools, widen_reads
 from brain.answer.status import answer_agrees, claims_done, final_status
 from brain.webex.webex import AccessDecision, release_pending
 
 MAX_STEPS = 6
 MAX_FACTS = 60
-FREEZE_NOTE = "note: the Q3 SaaS freeze memo was looked up for this conversation"
 _GENERIC_SUBJECT = re.compile(r"\b(user|caller|requester|requestor|myself|me|i|employee|hire|joiner|person|someone|unspecified|unknown|unnamed|n/a|none|tbd)\b|not provided|\[", re.I)
-_FREEZE = re.compile(r"\bfreeze\b", re.I)
-_DEVICE = re.compile(r"\b(laptop|monitor|headset|dock|keyboard)s?\b", re.I)
-_PERIPHERAL = re.compile(r"\b(monitor|headset|dock|keyboard)s?\b", re.I)
-_READY = re.compile(r"\b(ready|available|in stock|on hand)\b", re.I)
-_SEAT = re.compile(r"\bseats?\b", re.I)
-_MONEY = re.compile(r"\b(finance|approv\w*|cost\w*|budget)\b", re.I)
-_NOW = re.compile(r"\b(right now|currently|at the moment|as of now|yet|still|ready)\b|\bbefore the \d", re.I)
 
 
 def _date_forms(iso: str) -> list[str]:
@@ -108,39 +101,9 @@ async def classify(state: State, config) -> dict:
         plan = TurnPlan()
         fallbacks.append("classify_default_plan")
         get_client().update_current_span(level="WARNING", status_message=f"classify fell back to the default plan: {e}"[:300])
-    ack = plan.intent == "other" and not plan.requires_tools and bool(plan.relevant_constraints)
-    if (not plan.requires_tools and not plan.refuse and plan.intent != "ambiguous" and not ack
-            and not state.get("messages") and not state.get("facts")):
-        plan.requires_tools = True
-        fallbacks.append("requires_tools_forced_first_turn")
-    if (not plan.requires_tools and not plan.refuse and plan.intent in ("onboarding_status", "ticket_status", "subscription_review")
-            and _NOW.search(gate.top_level(state["message"]))):
-        plan.requires_tools = True
-        fallbacks.append("requires_tools_forced_live_question")
-    if plan.intent == "access_request" and not plan.refuse and gate.consent_from_message(state["message"]):
-        plan.requires_tools, plan.lookups_needed = False, []
-        fallbacks.append("go_ahead_needs_no_lookup")
-    top = gate.top_level(state["message"])
-    if (not plan.refuse and not plan.closes_topic and _SEAT.search(top)
-            and (plan.intent == "ticket_status" or (plan.intent in ("policy_question", "subscription_review") and _MONEY.search(top)))):
-        plan.intent, plan.requires_tools = "subscription_review", True
-        plan.lookups_needed = [*plan.lookups_needed, "the subscription's seat limit, active seats and annual cost"]
-        fallbacks.append("seat_question_is_subscription_review")
-    if plan.intent in ("onboarding_status", "equipment_request") and not plan.refuse:
-        if _DEVICE.search(top) and _READY.search(top):
-            plan.requires_tools = True
-            fallbacks.append("inventory_lookup_forced")
-        elif (peripheral := _PERIPHERAL.search(top)):
-            plan.requires_tools = True
-            plan.search_query = f"{peripheral.group(1).lower()} equipment eligibility policy"
-            fallbacks.append("equipment_policy_lookup_forced")
+    plan, fired = apply_forced_rules(plan, state["message"], state)
+    fallbacks += fired
     grounded = list(state.get("facts") or [])
-    if (_FREEZE.search(" ".join([state["message"], *(state.get("constraints") or []), *plan.relevant_constraints]))
-            and not plan.refuse and plan.intent != "ambiguous" and not ack and "search_documents" in LOADOUTS.get(plan.intent, ("", ()))[1]
-            and not state.get("rules") and not any("saas_renewal_freeze" in f or f == FREEZE_NOTE for f in grounded)):
-        plan.requires_tools = True
-        plan.lookups_needed = [*plan.lookups_needed, "what the Q3 SaaS renewal freeze memo says: its threshold and who must approve"]
-        fallbacks.append("freeze_memo_lookup_forced")
     _io({"message": state["message"][:300], "constraints": state.get("constraints")},
         {"intent": plan.intent, "requires_tools": plan.requires_tools, "lookups_needed": plan.lookups_needed,
          "system": plan.system_name, "subject": plan.subject_name, "closes_topic": plan.closes_topic, "refuse": plan.refuse},
