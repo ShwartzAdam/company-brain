@@ -2,7 +2,10 @@ import re
 
 STATUSES = ("completed", "blocked", "pending", "needs_human", "failed")
 _GRANT = re.compile(r"(access|seat|license|licence|account)[^.]{0,40}\b(has been|was|is now|is)\s+(granted|provisioned|active|enabled)"
-                    r"|\bi(?:'ve| have)\s+(granted|provisioned|filed|created|set up|approved|assigned|enabled|submitted|released)\b|\bhas been filed\b", re.I)
+                    r"|\bi(?:'ve| have)\s+(granted|provisioned|filed|created|set up|approved|assigned|enabled|submitted|released)\b|\bhas been filed\b"
+                    r"|(?<!\bbe\s)\b(approved|submitted|released|set up)\s+and\s+(filed|submitted|released)\b"
+                    r"|(?<!\bbe\s)\bfiled\s+and\s+(approved|submitted|released)\b"
+                    r"|\b(request|ticket|access)\b[^.]{0,30}\b(is|was|got)\s+(filed|submitted|released)\b", re.I)
 
 
 def final_status(*, error: bool, clarify: bool, refuse: bool, action_unreleased: bool) -> str:
