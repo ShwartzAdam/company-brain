@@ -23,6 +23,7 @@ CORPORA = ("contracts", "employment", "handbook", "internal_memos", "it_kb", "ma
 def search_documents(query: str, caller_id: str, corpus: str | None = None, k: int = config.SEARCH_K) -> list[dict]:
     if corpus not in CORPORA:
         corpus = None
+    k = max(k, config.SEARCH_K)
     out = retrieval.search(query, caller_id, k=k, corpus=corpus)
     if corpus and not _name_hits(out, query):
         wider = retrieval.search(query, caller_id, k=k, corpus=None)

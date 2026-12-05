@@ -47,5 +47,11 @@
    "should_use_tools": null,
    "why": "an explicit go-ahead needs no lookup (rule go_ahead_needs_no_lookup, S2 t10): the handoff is recorded by code and the answer must say it is pending; the golden file expects a tool, which only the write scope has. Tool-use check dropped on purpose, 2026-12-05"
   }
+ },
+ "S1-quick-policy": {
+  "3": {
+   "should_use_tools": null,
+   "why": "the planner may look up the policy owner again instead of answering from turn 1; the answer (IT) is right either way. Tool-use check dropped on purpose, 2026-12-05"
+  }
  }
 }

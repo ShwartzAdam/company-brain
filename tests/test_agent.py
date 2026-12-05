@@ -1072,3 +1072,10 @@ def test_a_closed_topic_is_acknowledged_by_code_when_the_answer_does_not(scripte
     scripted(plan("other", False, closes_topic="Webex license issue"), "Closed, as you said.")
     r2 = turn("E007", "Treat it as resolved.", "t-close2", tmp_path, "UG_IT")
     assert r2.answer.count("closed") + r2.answer.count("Closed") == 1
+
+
+def test_an_answer_that_only_points_to_the_steps_is_asked_again_once(scripted, hits, tmp_path):
+    scripted(plan("policy_question"), '{"tool":"search_documents","args":{"query":"vpn"}}', '{"done":true}',
+             "The VPN steps are in the VPN Access KB article.", "1. Install the client. 2. Sign in with Okta.")
+    r = turn("E010", "i only need the vpn steps, can you find them?", "t-reask", tmp_path)
+    assert "Install the client" in r.answer and "answer_reasked" in r.extra["fallbacks"]

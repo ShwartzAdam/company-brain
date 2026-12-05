@@ -11,6 +11,7 @@ from brain import llm
 from brain.answer import checklist
 
 from brain.webex import gate
+from brain.answer.reask import has_expansion_approval, reask_instruction
 from brain.answer.claims import clean_citations, flag_uncited, ground
 from brain.graph.evidence import (ambiguous_first_name, upcoming_start_date, evidence_text, live_evidence, render_evidence,
                             row_facts, sources_of)
@@ -480,6 +481,12 @@ async def answer(state: State, config) -> dict:
             body += (f"\n\nA handoff to the Webex workflow was recorded as PENDING for {state['handoff']['subject_employee_id']} "
                      f"({state['handoff']['system']}). It is not filed, approved or granted.")
         text = llm.complete([{"role": "user", "content": body}], ANSWER_SYSTEM.format(status=status), max_tokens=700)
+        fix = reask_instruction(gate.without_quotes(state["message"]), text, has_expansion_approval(evid))
+        if fix:
+            fallbacks.append("answer_reasked")
+            again = llm.complete([{"role": "user", "content": body}, {"role": "assistant", "content": text}, {"role": "user", "content": fix}],
+                                 ANSWER_SYSTEM.format(status=status), max_tokens=700)
+            text = again.strip() or text
     if plan.intent != "ambiguous" and status != "failed":
         allowed = set(state.get("sources") or []) | set(re.findall(r"\[((?:db:|documents/)[^\]]+)\]", " ".join(state.get("facts") or [])))
         allowed |= {str(p["source"]) for e in evid for p in (e["result"] if isinstance(e["result"], list) else [])

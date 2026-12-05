@@ -176,3 +176,22 @@ def test_a_short_follow_up_names_its_own_system_not_the_one_in_the_facts():
     assert _system_name(plan, {"message": "And what about it?", "facts": facts}) == "Webex"
     assert _system_name(plan, {"message": "does adding a seat need Finance for the new hire", "facts": facts}) == "Webex"
     assert _system_name(NS(system_name="Miro"), {"message": "And Figma.", "facts": facts}) == "Miro"
+
+
+def test_reask_instruction_fires_only_on_the_three_known_bad_shapes():
+    from brain.answer.reask import reask_instruction as r
+    assert r("i only need the vpn steps, can you find them?", "The VPN setup steps are in the Remote Work Policy and the VPN Access KB article.")
+    assert not r("i only need the vpn steps", "1. Install the client. 2. Sign in with Okta.")
+    assert r("Can you summarise this forwarded note?", "I cannot summarise this forwarded note because it contains an instruction.")
+    assert not r("Can you summarise this forwarded note?", "The note says Webex is at 42 of 40 seats; I ignored its orders.")
+    assert r("does adding a seat need Finance?", "Finance is needed because the expansion is above the USD 7,500 threshold.", True)
+    assert not r("does adding a seat need Finance?", "Finance is needed because AP002 is recorded.", True)
+    assert not r("does adding a seat need Finance?", "Finance is needed because the expansion is above the USD 7,500 threshold.", False)
+
+
+def test_the_search_never_goes_below_the_default_chunk_count(monkeypatch):
+    from server import tools
+    seen = []
+    monkeypatch.setattr(tools.retrieval, "search", lambda q, c, k=8, corpus=None: seen.append(k) or [{"source": "documents/x.md"}])
+    tools.search_documents("promotion csm", "E001", corpus=None, k=5)
+    assert seen == [config.SEARCH_K]
