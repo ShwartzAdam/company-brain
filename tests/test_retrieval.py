@@ -39,7 +39,6 @@ class _Capture:
 
 
 def test_playbook_unreachable_for_non_manager_even_when_named_and_open_for_a_manager(fake_llm):
-    """Fail closed at retrieval: every query body a non-manager sends carries audience=all, whatever corpus is asked for."""
     from server import tools
     for who, is_mgr in (("E001", False), ("E010", False), ("E018", True)):
         cap = _Capture()
@@ -61,7 +60,6 @@ def test_playbook_unreachable_for_non_manager_even_when_named_and_open_for_a_man
 
 
 def test_variant_c_keeps_best_contract_and_policy(monkeypatch):
-    """RETRIEVAL_VARIANT=c: the rerank may not drop the fixed contract / policy slots."""
     docs = [_hit(i) for i in range(6)]
     contract, policy = _hit(7, "contracts"), _hit(8, "policies")
     monkeypatch.setenv("RETRIEVAL_VARIANT", "c")
@@ -78,7 +76,6 @@ def test_variant_c_keeps_best_contract_and_policy(monkeypatch):
 
 
 def test_variant_c_corpus_is_a_preference_not_a_wall(monkeypatch, fake_llm):
-    """A model that asks for corpus=policies must still be able to receive the contract; audience stays hard."""
     seen = {}
     contract = _hit(7, "contracts")
 
@@ -100,7 +97,6 @@ def test_variant_c_corpus_is_a_preference_not_a_wall(monkeypatch, fake_llm):
 
 
 class _Corpora:
-    """Fake index: a corpus-filtered query only sees that corpus; an unfiltered one sees everything (best match first)."""
     def __init__(self):
         self.bodies = []
         self.docs = [_hit(1, "contracts", "documents/contracts/bamboohr.md"), _hit(2, "contracts", "documents/contracts/deel.md"),

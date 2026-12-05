@@ -1,4 +1,3 @@
-"""The two system prompts the graph sends. Kept apart from the nodes so the flow in graph.py reads top to bottom."""
 
 GATHER_SYSTEM = (
     "You gather evidence for a NovaOps assistant. Reply with ONLY one JSON object:\n"

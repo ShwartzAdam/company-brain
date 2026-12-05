@@ -1,4 +1,3 @@
-"""Settings from .env. The clock is never read here: callers pass `as_of`."""
 import os
 from pathlib import Path
 

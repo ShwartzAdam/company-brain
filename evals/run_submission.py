@@ -19,7 +19,6 @@ YAML = ROOT / "data" / "EVALUATION-INPUTS.yaml"
 
 
 def load(path=YAML, optional: bool = False) -> list[dict]:
-    """-> flat list of turns: {item, workflow, turn, thread, caller, group, message}. `turn` is None for a one-shot input."""
     import yaml
     doc = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     out = []
@@ -45,7 +44,6 @@ def counts(turns: list[dict]) -> dict:
 
 
 def fill(md: str, ids: dict) -> str:
-    """Put trace ids into SUBMISSION.md rows `| `M-S-01` | 3 | |`; nothing else is touched. ids: {(item, turn|None): id}."""
     def row(m):
         key = (m.group(1), None if m.group(2) == "—" else int(m.group(2)))
         return f"| `{m.group(1)}` | {m.group(2)} | {ids[key]} |" if ids.get(key) else m.group(0)
@@ -53,8 +51,6 @@ def fill(md: str, ids: dict) -> str:
 
 
 async def run_all(turns, handle, reset, prefix="", environment=None, ck=None, save=None, timeout=None):
-    """Sequential, in order. -> rows [{item, turn, thread, trace_id, status, request_id}]. A turn that raises or exceeds
-    `timeout` becomes a `failed` row and the run goes on; `save(rows)` runs after EVERY turn so a crash keeps what finished."""
     from brain import config
     timeout = timeout or config.RUN_TURN_TIMEOUT_S
     rows, last = [], None
@@ -82,9 +78,6 @@ async def run_all(turns, handle, reset, prefix="", environment=None, ck=None, sa
 
 
 class DryBackend:
-    """Answers every call shape with something valid, so the plumbing runs with no AWS. The dry run proves threads, groups,
-    ids and the table fill; it does NOT exercise real evidence gathering, the handoff or the pause (classify says
-    `other` with no tools), so a green dry run says nothing about answer quality."""
     def complete(self, messages, system, max_tokens, temperature):
         if "classify the newest message" in system.lower():
             return json.dumps({"intent": "other", "requires_tools": False})
@@ -97,7 +90,6 @@ class DryBackend:
 
 
 def dry_run(turns, save=None) -> list[dict]:
-    """The whole path with a fake model, tracing off, in-memory MCP. Trace ids are synthetic: dry-<request id>."""
     os.environ["LANGFUSE_TRACING_ENABLED"] = "false"
     os.environ["BRAIN_DB_PATH"] = tempfile.mkdtemp() + "/dry.db"
     from mcp.shared.memory import create_connected_server_and_client_session as connect
@@ -147,7 +139,6 @@ def live(turns, environment: str, prefix: str, save=None):
 
 
 def verify(rows) -> list[str]:
-    """Every id must resolve through the v2 API and be followable. INVALID (still arriving) is reported, not hidden."""
     import score_traces as st
     from dotenv import load_dotenv
     from langfuse import get_client

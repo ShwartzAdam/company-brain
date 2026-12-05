@@ -1,4 +1,3 @@
-"""SQLite built from the dataset's schema.sql + seed.sql. Parameterised SQL only."""
 import sqlite3
 
 from brain import config
@@ -12,7 +11,6 @@ EXTRA = """CREATE TABLE IF NOT EXISTS write_keys (
 
 
 def reset_db(path=None) -> None:
-    """(Re)build the database from the dataset. Destroys existing writes."""
     p = path or config.DB_PATH
     p.parent.mkdir(parents=True, exist_ok=True)
     p.unlink(missing_ok=True)

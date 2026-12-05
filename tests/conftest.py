@@ -14,7 +14,6 @@ from server import db
 
 
 class FakeBackend:
-    """Deterministic: no AWS. embed is a hash vector, complete echoes a canned reply."""
     def __init__(self, reply="fake reply"):
         self.reply, self.calls = reply, []
 
@@ -28,14 +27,12 @@ class FakeBackend:
 
 
 class NoBedrock:
-    """Default backend in every test: a test that forgot fake_llm/scripted fails instead of paying for Bedrock."""
     def __getattr__(self, name):
         raise RuntimeError("test tried to call Bedrock: use the fake_llm or scripted fixture")
 
 
 @pytest.fixture(autouse=True)
 def base_retrieval(monkeypatch):
-    """The unit tests were written against the base search path; a test of variant c sets it itself."""
     monkeypatch.setenv("RETRIEVAL_VARIANT", "base")
 
 
@@ -64,7 +61,6 @@ def fresh_db(tmp_path, monkeypatch):
 
 
 class ScriptedBackend(FakeBackend):
-    """Replies from a queue in call order; the last one repeats."""
     def __init__(self, replies):
         super().__init__()
         self.q = list(replies)

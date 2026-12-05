@@ -1,10 +1,3 @@
-"""Labeled retrieval check (live). recall@5 of expected DOCUMENTS (database tables are not
-retrievable here, so they are not scored). Cases that need the agent's second search are
-listed, not scored. Retrieval is not deterministic (approximate kNN + model rerank), so
-use --runs N and read the mean and spread, not one number.
-  python evals/retrieval_check.py [vector|hybrid|rerank] [--runs N] [--k N] [--extra] [--heldout]
-Also prints the score with our corrected labels (evals/label_overrides.json); the golden file is never edited.
---heldout scores the DRAFT fresh questions (evals/heldout_cases.json): run once, review labels first, never tune on it."""
 import argparse
 import json
 import statistics as st
@@ -42,7 +35,6 @@ OVERRIDES = {k: v for k, v in json.loads((Path(__file__).parent / "label_overrid
 
 
 def one_run(cases):
-    """(per-case recall on the original labels, per-case recall with our corrected labels)."""
     per, adj = {}, {}
     for cid, q, exp in cases:
         if cid in NEEDS_AGENT or not exp:

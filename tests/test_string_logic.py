@@ -1,4 +1,3 @@
-"""Regression checks for review findings #1, #3, #4, #5, #6, #8 (pure string logic, no model)."""
 from brain.answer.claims import ground
 from brain.answer.claims import clean_citations
 from brain.graph.evidence import ambiguous_first_name

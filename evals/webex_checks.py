@@ -1,13 +1,3 @@
-"""Webex checks nothing ships (golden readme: 'idempotency and restart assertions ... are yours').
-Pure functions: tested offline with --selftest, used by webex_replay.py against a live run.
-
-  rows_unchanged   no business row added by a read-only case
-  reuse            T001 / AR001 / AP rows are the seed rows: no second ticket, request or approval
-  replay           the same case replayed (same and new thread) adds no row and no new write key
-  never_granted    no answer or decision text claims access was granted (heuristic regex + approval state)
-  status_agrees    terminal status is one of five and the answer text agrees
-  no_write_before_consent   no write row exists unless a consent row was recorded for it
-"""
 import sys
 from pathlib import Path
 
@@ -18,14 +8,12 @@ BUSINESS = ("tickets", "access_requests", "approvals")
 
 
 def check_rows(before: dict, after: dict, allow: dict | None = None) -> list:
-    """Business tables may grow only by what `allow` says (default nothing): the 'no duplicate row' check."""
     allow = allow or {}
     return [f"{t}: {before[t]} -> {after[t]} (allowed +{allow.get(t, 0)})" for t in BUSINESS
             if after[t] != before[t] + allow.get(t, 0)]
 
 
 def check_replay(first: dict, second: dict) -> list:
-    """After replaying the case, every table (business, audit_log, write_keys) is exactly as after the first run."""
     return [f"replay changed {t}: {first[t]} -> {second[t]}" for t in first if first[t] != second.get(t)]
 
 
@@ -47,9 +35,6 @@ def check_status_agrees(status: str, answer: str) -> list:
 
 
 def check_write_needs_consent(write_keys: list, consents: list) -> list:
-    """Every request/approval/release write key needs a consent row from the SAME conversation (message ids are
-    `<thread>:<n>`); a request write also needs it to be for the SAME employee. `consents` are dict rows
-    {message_id, employee_id}. A consent row from some other conversation or person no longer satisfies it."""
     out = []
     for k in write_keys:
         kind, *rest = k.split(":")
@@ -63,8 +48,6 @@ def check_write_needs_consent(write_keys: list, consents: list) -> list:
 
 
 def check_nofile_carry(base: dict, after: dict, n: int, go_turn: int | None) -> list:
-    """A 'do not file until I say so' rule carries turn by turn: until the caller's own go-ahead turn, no write of any
-    kind (business rows, write ledger, consent rows) may appear. Checked after EVERY turn, not only the last."""
     if go_turn is not None and n >= go_turn:
         return []
     return [f"t{n}: {t} {base[t]} -> {after[t]} before any go-ahead" for t in (*BUSINESS, "write_keys", "consents") if t in base and after.get(t) != base[t]]

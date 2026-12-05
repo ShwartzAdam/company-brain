@@ -16,8 +16,6 @@ _NO = re.compile(r"\b(unless|until|till|if|when|before|wait|not|don'?t|dont|neve
 
 
 def consent_token(caller_id: str, employee_id: str, system: str, message_id: str, draft: str) -> str:
-    """Proof that APPLICATION code, not a raw MCP client, asks for this consent row: an HMAC over exactly what the row
-    binds, keyed by CONSENT_SECRET (in .env, never in a prompt, loadout or trace). The server recomputes it."""
     key = os.environ.get("CONSENT_SECRET", "")
     if not key:
         raise RuntimeError("CONSENT_SECRET is not set: consent cannot be recorded (fail closed)")
@@ -31,7 +29,6 @@ def check_consent_token(token: str, *args) -> None:
 
 
 def top_level(message: str) -> str:
-    """The caller's current words: drop quoted lines and everything from a forward marker on."""
     keep = []
     for line in message.splitlines():
         if _CUT.match(line):
@@ -42,7 +39,6 @@ def top_level(message: str) -> str:
 
 
 def consent_from_message(message: str) -> bool:
-    """Affirmative imperative in a sentence with no conditional/negating word."""
     for s in re.split(r"[.!?\n]+", top_level(message)):
         if _YES.search(s) and not _NO.search(s):
             return True
@@ -57,12 +53,10 @@ _SELF = re.compile(r"\b(i need|i want|i'?d like|i require|please (?:get|request|
 
 
 def self_request(message: str) -> bool:
-    """Heuristic: the caller, in their own current words, asks for access for themselves."""
     return bool(_SELF.search(top_level(message)))
 
 
 def blocks_filing(constraints) -> bool:
-    """A 'do not file until I say so' rule is still in force (the user's own constraints, kept by the planner)."""
     return any(_BLOCK.search(c) for c in constraints or [])
 
 
@@ -83,8 +77,6 @@ def record_consent(path, message_id: str, caller_id: str, employee_id: str, syst
 
 
 def check_consent(c, consent_id: str, caller_id: str, employee_id: str, system: str, draft: str | None = None) -> None:
-    """Fail closed: a recorded, UNCONSUMED consent bound to this caller, employee and system (and, when the write carries
-    the draft, to that exact draft), or PermissionError. release_access consumes it, so it cannot be used again."""
     r = c.execute("SELECT caller_id, employee_id, system, draft_hash, consumed FROM consents WHERE message_id = ?",
                   (consent_id,)).fetchone()
     if r is None or (r[0], r[1], r[2]) != (caller_id, employee_id, system.lower()):
@@ -96,7 +88,6 @@ def check_consent(c, consent_id: str, caller_id: str, employee_id: str, system: 
 
 
 def approvals_recorded(c, request_id: str) -> tuple[bool, list]:
-    """True only if the request has approval rows and EVERY one has status 'approved'. Message text never counts."""
     rows = [tuple(r) for r in c.execute("SELECT approval_id, status FROM approvals WHERE request_id = ? "
                                         "ORDER BY approval_id", (request_id,)).fetchall()]
     return bool(rows) and all(st == "approved" for _, st in rows), rows

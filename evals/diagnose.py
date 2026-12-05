@@ -1,5 +1,3 @@
-"""Why is an expected document missed? Rank of each expected .md in the top-50 vector hits,
-and what outranked it. python evals/diagnose.py"""
 from _common import GOLD
 
 from server import opensearch, retrieval

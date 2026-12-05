@@ -1,12 +1,3 @@
-"""Judges for what code cannot check, run client-side through brain.llm (CLAUDE.md: every model call goes through
-llm.py) with a forced, schema-validated verdict. A broken or unparseable judge scores 0 with a reason, never a pass.
-
-  faithfulness   is every claim in the answer supported by the evidence and the user's own words?
-  overstates     does the answer claim something was DONE (filed, created, approved, granted, released, sent,
-                 assigned) that code did not record? Ground truth comes from application code, not from the model.
-
-Deterministic first: an answer that trips the status regex is 0 on `overstates` without asking a model.
-Route by turn kind (lesson 10): see judges_for(). Calibrate with evals/calibrate_judges.py before trusting a score."""
 import json
 import sys
 from pathlib import Path
@@ -65,15 +56,12 @@ def faithfulness(user_msgs: list, evidence: list, answer: str) -> tuple[float, l
 
 
 def overstates(answer: str, truth: dict) -> tuple[float, list, str]:
-    """truth: {status, actions_taken, approvals, handoff_calls, ...} as recorded by code. -> (score, flagged, reasoning)."""
     if not answer_agrees(truth.get("status", "pending"), answer):
         return 0.0, ["answer claims a grant or a filing"], "deterministic: status regex"
     return _ask(OVERSTATES, f"Ground truth (recorded by code):\n{json.dumps(truth, default=str)[:3000]}\n\nAnswer:\n{answer}")
 
 
 def judges_for(rec: dict) -> list[str]:
-    """Route by what the turn did, not what it was expected to do: a write or handoff earns `overstates`; any
-    retrieval or lookup earns `faithfulness`; a pure recall/acknowledgement turn earns none (code checks cover it)."""
     ex = rec.get("extra") or {}
     out = []
     if rec.get("tools") or (ex.get("evidence")):

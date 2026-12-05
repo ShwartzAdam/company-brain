@@ -1,6 +1,3 @@
-"""The Webex workflow: diagnose, reuse, dispatch approvals, then release only against recorded approvals.
-Reaches tools only through the Toolbox (MCP). The typed AccessDecision is built by code from tool results:
-a model never decides what was done, and no field here can say access was granted."""
 from datetime import date
 from typing import Literal
 
@@ -48,8 +45,6 @@ def _match(name: str, other: str) -> bool:
 
 
 class WebexWorkflow:
-    """The real Webex port. A request is only acted on when a request record already exists to reuse
-    (so a first-ever request, such as Maya's, stays a pending handoff and writes nothing)."""
 
     def __init__(self, box):
         self.box = box
@@ -115,8 +110,6 @@ class WebexWorkflow:
 
 
 async def release_pending(box, pending: dict) -> dict:
-    """Resume: read the recorded approval rows through MCP; release only when every one says approved.
-    The server re-checks them inside the write, so a wrong answer here still cannot release."""
     with get_client().start_as_current_observation(
             name="approval_transition", as_type="span",
             input={"request": pending["request_id"], "approval_ids": pending.get("approval_ids")},

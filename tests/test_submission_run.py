@@ -1,4 +1,3 @@
-"""The submission run's plumbing, offline: parse, count, threads, group mapping, the table fill, and the full dry path."""
 import sys
 import textwrap
 from pathlib import Path

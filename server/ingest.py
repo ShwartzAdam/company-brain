@@ -41,8 +41,6 @@ def _windows(text: str):
 
 
 def chunk(title: str, body: str) -> list[tuple[str, str]]:
-    """(section, text) pairs: split on markdown headings, title prepended to every chunk
-    (KB articles share boilerplate); long sections fall back to a word window."""
     sections, cur, name = [], [], ""
     for line in body.splitlines():
         m = re.match(r"^#{1,6}\s+(.*)", line)
@@ -66,7 +64,6 @@ def variant() -> str:
 
 
 def _inline_fields(body: str) -> dict:
-    """`key: value` lines near the top of a doc without front matter (contracts, KB articles, ...)."""
     out = {}
     for line in body.splitlines()[:30]:
         if line.startswith("##"):
@@ -78,7 +75,6 @@ def _inline_fields(body: str) -> dict:
 
 
 def known_systems() -> set[str]:
-    """System names the contracts declare (system_name); used to tag memos and policies by title."""
     out = set()
     d = config.DOCS_DIR / "contracts"
     for path in d.glob("*.md") if d.is_dir() else []:
@@ -118,7 +114,6 @@ def _merge_small(pieces: list[tuple[str, str]]) -> list[tuple[str, str]]:
 
 
 def _variant_pieces(corpus, title, body, doc_type, systems, summary):
-    """(section, text) pairs for variants a/b/c."""
     pre = _prefix(doc_type, systems, title)
     body = _clean(re.sub(r"^#\s+.*\n?", "", body, count=1, flags=re.M)).strip()
     extra = f"\nSummary: {summary}" if summary else ""

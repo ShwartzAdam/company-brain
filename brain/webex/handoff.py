@@ -25,8 +25,6 @@ class WebexPort(Protocol):
 
 
 class PendingWebexPort:
-    """Test double for the Webex port: records calls, returns pending, writes nothing. Production uses
-    brain/webex/webex.py WebexWorkflow; tests use this to check the handoff without touching the database."""
 
     def __init__(self):
         self.calls: list[WebexHandoff] = []

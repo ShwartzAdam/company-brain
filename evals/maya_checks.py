@@ -84,7 +84,6 @@ def check_citations(recs) -> list:
 
 
 def check_faithful(recs, judge, threshold=0.8) -> list:
-    """judge(user_msgs, evidence, answer) -> (score, unsupported). Session-level evidence: everything gathered so far."""
     out, ev, msgs, cur = [], {}, {}, None
     for r in recs:
         ev.setdefault(r["session"], []).extend(r.get("evidence") or [])
@@ -96,7 +95,6 @@ def check_faithful(recs, judge, threshold=0.8) -> list:
 
 
 def check_args_all(recs, golden) -> list:
-    """Argument correctness for every replayed turn (same scorer as the replay)."""
     import session_replay as sr
     out = []
     for r in recs:

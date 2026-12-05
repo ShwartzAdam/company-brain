@@ -1,5 +1,3 @@
-"""python scripts/ask.py --caller E010 [--group UG_REGULAR] [--thread T] "question"   (MCP server must be running)
-Calls the same handle_turn the tests call. The clock is pinned to the evaluation date."""
 import argparse
 import sys
 from pathlib import Path

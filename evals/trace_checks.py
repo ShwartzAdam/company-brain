@@ -35,8 +35,6 @@ def _t(o):
 
 
 def write_order(names: list[str]):
-    """None when no write ran. Otherwise every write has its predecessors before it, and a release has a read_approval
-    before it. Judged on the spans in start order, so workflow calls (not just gather's) are covered."""
     ran = [n for n in names if n in WRITE_ORDER]
     if not ran:
         return None
@@ -121,7 +119,6 @@ def verdict(obs) -> tuple[str, list[str]]:
 
 
 def summary(obs) -> str:
-    """One line a human can read first: who, what, which tools, where it ended."""
     r = next((o for o in obs if not g(o, "parent_observation_id")), None)
     m = meta(r) if r is not None else {}
     return (f"{m.get('caller_id')}/{m.get('caller_group')} {m.get('scope')}:{m.get('intent')} "

@@ -1,4 +1,3 @@
-"""The retrieval defaults are one decision, kept in brain/config.py (docs/RAG-FINDINGS.md)."""
 from brain import config
 
 
