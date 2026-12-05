@@ -112,7 +112,4 @@ blank if you did not run it.
 
 ## 6. Anything I should know
 
-Two or three sentences, optional. Known gaps, a deliberate deviation and why, something you
-would do differently. Honesty here costs nothing and helps — a stated limitation reads better
-than one discovered while marking.
-
+Known gaps, stated plainly. The final 27-trace rehearsal and the `--submit` run have not been done on the frozen code, and the latest commits (the seat-expansion approval field, the uncited-figure note) have not been replayed live; the answer judges are not calibrated on real answers. Two replay cases still fail: S9 t1 (one 5-chunk search must reach two pages, and it often reaches one) and S9 t3 (a valid-looking wrong employee id passes the id-format guard). The consent check and the answer guard are word lists, so unusual phrasings can get through; the signed approvals, not the word lists, are what stop a write. The UI has no login (any caller can be picked), the shared signing secret sits in one process pair, and the system runs on one machine with SQLite. Memory is a capped list and the model sees only the last two user turns. Injected text in documents is wrapped as data in the evidence and answer prompts only, and its effect on live answers is not measured.
