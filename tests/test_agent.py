@@ -970,3 +970,18 @@ def test_no_resolvable_system_name_means_no_forced_subscription_call(scripted, h
     r = turn("E004", "Is there a free seat for her?", "t-sub4", tmp_path, "UG_HR")
     assert "check_software_subscription" not in r.tool_sequence
     assert "forced_check_software_subscription" not in r.extra["fallbacks"]
+
+
+def test_planner_sees_passage_sources_only_but_the_answer_keeps_the_full_facts():
+    from brain.graph.plan import classify_prompt
+    passage = "onboarding_status: [documents/employment/maya_cohen_offer_letter.md] Maya Cohen Offer Letter: " + "equipment entitlement laptop. " * 30
+    row = "onboarding_status: [db:employees/E001] employee_id=E001, full_name=Maya Cohen, status=preboarding"
+    user = "Maya Cohen starts 2026-08-01"
+    facts = [user, row, passage]
+    facts_before = list(facts)
+    body = classify_prompt([], "next", facts, [])[0]["content"]
+    assert "onboarding_status: [documents/employment/maya_cohen_offer_letter.md] (passage stored)" in body
+    assert "equipment entitlement" not in body
+    assert row in body and user in body
+    assert "equipment entitlement" in passage and facts == facts_before  # the stored fact (answer prompt) is untouched
+

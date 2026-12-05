@@ -102,9 +102,13 @@ def _cap_replies(messages: list[dict], limit: int = 400) -> list[dict]:
             for m in messages]
 
 
+_PASSAGE = re.compile(r"^(\w+: \[documents/[^\]]+\]).*$", re.S)  # planner sees where a passage came from, not its text
+
+
 def classify_prompt(history: list[dict], message: str, facts: list[str], constraints: list[str]) -> list[dict]:
     b = lambda xs: "\n".join(f"  - {x}" for x in (xs or [])) or "  - (none)"  # noqa: E731
     history = _cap_replies(window(history))
+    facts = [_PASSAGE.sub(r"\1 (passage stored)", f) for f in facts or []]
     body = (f"Known facts:\n{b(facts)}\nConstraints in force:\n{b(constraints)}\n\n"
             f"Recent conversation:\n{render(history)}\n\nNewest message:\n{message}")
     return [{"role": "user", "content": body}]
