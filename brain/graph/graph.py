@@ -501,6 +501,8 @@ async def answer(state: State, config) -> dict:
         if added or typed.uncited:
             _meta(citations_added_by_code=added, uncited_claims=typed.uncited[:5])
         text = flag_uncited(text, typed)
+    if plan.closes_topic and "closed" not in text.lower():
+        text += f' Noted: I will treat "{plan.closes_topic}" as closed for this conversation; no record in the system was changed.'
     if h and "pending" not in text.lower():
         text += f" The {h['system']} access request for {h['subject_employee_id']} is pending; it is not filed, approved or in effect yet."
     dec = state.get("decision")

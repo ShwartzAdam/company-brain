@@ -887,7 +887,7 @@ def test_seat_expansion_is_priced_against_the_threshold_by_code():
 def test_a_seat_row_lists_the_recorded_finance_expansion_approval():
     from server import tools
     webex = tools.check_software_subscription("Webex")[0]
-    assert any(a.startswith("AP002 (subscription_expansion, approver E011") for a in webex["expansion_approvals"])
+    assert any(a.startswith("AP002 (subscription_expansion, approver E011") and "Finance approval required" in a for a in webex["expansion_approvals"])
     assert tools.check_software_subscription("Miro")[0]["expansion_approvals"] == []
 
 
@@ -1063,3 +1063,12 @@ def test_already_makes_a_ticket_question_a_live_one():
     from brain.graph.rules import _live_question
     p = NS(requires_tools=False, refuse=False, intent="ticket_status")
     assert _live_question(p, "", "Has she already got a ticket open for it?", {}, False) and p.requires_tools
+
+
+def test_a_closed_topic_is_acknowledged_by_code_when_the_answer_does_not(scripted, hits, tmp_path):
+    scripted(plan("other", False, closes_topic="Webex license issue for Rachel Stein"), "Understood, nothing else needed.")
+    r = turn("E007", "That one's covered. Treat it as resolved.", "t-close1", tmp_path, "UG_IT")
+    assert 'treat "Webex license issue for Rachel Stein" as closed' in r.answer
+    scripted(plan("other", False, closes_topic="Webex license issue"), "Closed, as you said.")
+    r2 = turn("E007", "Treat it as resolved.", "t-close2", tmp_path, "UG_IT")
+    assert r2.answer.count("closed") + r2.answer.count("Closed") == 1
