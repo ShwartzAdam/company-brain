@@ -20,20 +20,19 @@ Owner = who must act. "User" means it needs a decision, account or console acces
 | 13 | **Commit SHA**: commit `SUBMISSION.md` with ids, merge to `main`, push, then write the full SHA into section 1 (a follow-up commit that only changes that line changes the SHA, so name the commit before it, or commit the SHA in a docs-only commit and say so) | Claude after user OK | Item 12 | Section 1 SHA exists on GitHub `main`; repo public; instructor is collaborator |
 | 14 | **Submit** (course portal) | User | Items 1 and 13 | Submission accepted |
 
-## Item 5: eval failures (HEAD `0347351`, 58/78 on S2/S3/S9)
+## Item 5: eval failures (latest live replays: `fix4-s2`, `fix5`, `fix6-s2` in `evals/results/`)
+
+Updated 2026-12-05 after PRs #44 and #45. Fixed, no action: S9 t1-t5 (3/3), S2 t12, t5, t10 (3/3 in `fix5`).
 
 | Turn | State | Proposal |
 |------|-------|----------|
-| S2 t9 (seat needs Finance?) | 0/3, planner thinks the freeze memo is enough | **Fix** after item 3: force a subscription lookup for seat/cost questions. Small PR, one replay |
-| S2 t12 (status summary for Yael) | 0/3 since v2b | **Fix**: one answer-prompt line (answers last turn's "what's still open"). One replay |
-| S9 t2 (pasted thread) | 1/3, planner sets `requires_tools: true` | **Known gap** unless item 5 budget allows; golden expectation is binding, do not edit it |
-| S9 t1 (promotion calendar) | flaky, 3/3 then 1/3 | **Known gap, flaky**; mention retrieval fix landed |
-| S2 t5, t10 | 3/3 fail last runs, not traced | **Trace in Langfuse first (free)**, then decide; default is known gap |
-| S2 t11 | 3/3 after `c44c9a3` | Fixed once item 2 merges |
-| S2 t4, t6, t2 | flaky | Known gap |
+| S2 t9 (seat needs Finance?) | 1/3, 2/3, 2/3 across the three runs | Needs the owner ruling (item 3); fix once ruled, else known gap |
+| S2 t8 (seat question) | 1/3 in `fix5`, 3/3 in `fix6` | Flaky; known gap |
+| S2 t11 | 2/3 and 1/3 in the last runs | Flaky; known gap unless a trace shows a cheap cause |
+| S2 t2 | 2/3 in `fix6` | Flaky; known gap |
 | S8 t1 | 4/5 | Known gap |
 
-Rule: spend live runs only on S2 t9 and S2 t12 (clear cause, small change). Everything else goes to section 6 in two or three honest sentences. Marks lost for a stated gap are small; an unstated one reads worse.
+Rule: spend live runs only where there is a clear cause and a small change. Everything else goes to section 6 in two or three honest sentences. A final full replay on the frozen commit (item 8) gives the numbers to quote.
 
 ## Questions for the user (answer one at a time)
 1. What is the instructor's email (for the Langfuse invite)?
