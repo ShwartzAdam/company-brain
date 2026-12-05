@@ -91,7 +91,7 @@ def row_facts(evidence: list) -> list[str]:
             src = str(part.get("source", ""))
             if src.startswith("db:"):
                 body = ", ".join(f"{k}={v}" for k, v in part.items() if k != "source" and v not in (None, ""))
-                out.append(f"[{src}] {body}"[:240])
+                out.append(f"[{src}] {body}"[:400])
             elif src.startswith("documents/") and part.get("text") and docs < 3:
                 docs += 1
                 out.append(f"[{src}] {part.get('section', '')}: {' '.join(part['text'].split())[:300]}")
