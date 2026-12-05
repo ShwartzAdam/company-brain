@@ -114,3 +114,14 @@ def test_the_directory_gives_each_employee_their_real_group():
     d = {e["employee_id"]: e for e in people.directory()}
     assert d["E010"]["user_group_id"] == "UG_REGULAR" and d["E004"]["user_group_id"] == "UG_HR"
     assert d["E010"]["full_name"] == "Rachel Stein"
+
+
+def test_reset_db_refuses_a_path_outside_state_and_temp(tmp_path, monkeypatch):
+    from server import db
+    monkeypatch.delenv("BRAIN_ALLOW_RESET", raising=False)
+    outside = Path.home() / "brain-guard-test.db"
+    with pytest.raises(RuntimeError):
+        db.reset_db(outside)
+    assert not outside.exists()
+    db.reset_db(tmp_path / "ok.db")
+    assert (tmp_path / "ok.db").exists()
