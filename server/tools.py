@@ -1,5 +1,6 @@
 import contextvars
 import difflib
+import re
 
 from brain import config
 
@@ -22,7 +23,20 @@ CORPORA = ("contracts", "employment", "handbook", "internal_memos", "it_kb", "ma
 def search_documents(query: str, caller_id: str, corpus: str | None = None, k: int = config.SEARCH_K) -> list[dict]:
     if corpus not in CORPORA:
         corpus = None
-    return retrieval.search(query, caller_id, k=k, corpus=corpus)
+    out = retrieval.search(query, caller_id, k=k, corpus=corpus)
+    if corpus and not _name_hits(out, query):
+        wider = retrieval.search(query, caller_id, k=k, corpus=None)
+        if _name_hits(wider, query):
+            return wider
+    return out
+
+
+_GENERIC = {"what", "does", "that", "this", "with", "from", "about", "need", "needs", "have", "which", "when", "where", "policy", "document"}
+
+
+def _name_hits(rows: list[dict], query: str) -> int:
+    words = set(re.findall(r"[a-z]{4,}", query.lower())) - _GENERIC
+    return sum(any(w in str(r.get("source", "")).lower() for w in words) for r in rows)
 
 
 def get_employee(query: str) -> list[dict]:

@@ -191,12 +191,13 @@ def test_graph_side_modules_never_touch_db_or_clock():
 
 def test_unknown_corpus_is_dropped_but_audience_filter_stays(monkeypatch):
     from server import tools
-    seen = {}
-    monkeypatch.setattr(retrieval, "search", lambda q, c, k=5, corpus=None, **kw: seen.update(corpus=corpus, c=c) or [])
+    seen = []
+    monkeypatch.setattr(retrieval, "search", lambda q, c, k=5, corpus=None, **kw: seen.append((corpus, c)) or [])
     tools.search_documents("x", "E010", corpus="policy_documents")
-    assert seen == {"corpus": None, "c": "E010"}
+    assert seen == [(None, "E010")]
+    seen.clear()
     tools.search_documents("x", "E010", corpus="policies")
-    assert seen["corpus"] == "policies"
+    assert seen[0] == ("policies", "E010") and all(c == "E010" for _, c in seen)
 
 
 def test_facts_hold_tool_rows_never_the_models_sentences(scripted, hits, tmp_path):
