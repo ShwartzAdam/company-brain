@@ -160,7 +160,6 @@ RENEWAL_CASES = ("webex_renewal_approved", "webex_renewal_conditional", "webex_r
 
 
 def renewal_run(dry: bool, environment: str) -> list[dict]:
-    """The optional Renewal driver (R-I-01..03): never part of the required 27, one trace per case, own DB per case."""
     if dry:
         os.environ["LANGFUSE_TRACING_ENABLED"] = "false"
     else:
