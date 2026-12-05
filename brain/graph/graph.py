@@ -455,7 +455,7 @@ async def answer(state: State, config) -> dict:
         fallbacks.append("freeze_rule_not_parsed")
         get_client().update_current_span(level="WARNING", status_message="the freeze memo was read but no approval rule could be parsed from it")
     status = final_status(error=bool(state["error"]), clarify=plan.intent == "ambiguous", refuse=plan.refuse,
-                          action_unreleased=plan.intent == "access_request")
+                          action_unreleased=plan.intent == "access_request" and bool(state.get("handoff") or state.get("decision") or state.get("pending")))
     if amb:
         status = final_status(error=False, clarify=True, refuse=False, action_unreleased=False)
         text = f"Which {amb[0]} do you mean: " + " or ".join(f"{n} ({i})" for i, n in amb[1]) + "? Please give the full name or employee id."
