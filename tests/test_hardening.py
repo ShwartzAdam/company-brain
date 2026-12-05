@@ -67,6 +67,16 @@ def test_the_threshold_in_config_is_the_one_the_memo_states():
     assert [r["threshold_usd"] for r in found] == [config.Q3_APPROVAL_THRESHOLD]
 
 
+def test_the_threshold_comes_from_the_memo_and_falls_back_only_without_it(tmp_path):
+    bad = tmp_path / "m.md"
+    bad.write_text("Expansions need sign-off from Finance above a limit.")
+    memo = tmp_path / "memo.md"
+    memo.write_text("SaaS expansions above USD 9,000 annualized require Finance approval.")
+    assert config.threshold_from_memo(memo) == 9000
+    assert config.threshold_from_memo(bad) == 7500 == config.threshold_from_memo(tmp_path / "missing.md")
+    assert config.threshold_from_memo(MEMO) == config.Q3_APPROVAL_THRESHOLD
+
+
 def test_a_memo_read_without_a_parsable_rule_is_reported():
     assert rules.unparsed_memo(_memo_evidence("Expansions need sign-off from Finance above a limit.")) is True
     assert rules.unparsed_memo(_memo_evidence(MEMO.read_text(encoding="utf-8"))) is False
