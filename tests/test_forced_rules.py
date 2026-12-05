@@ -30,6 +30,10 @@ def P(intent="other", tools=False, **kw):
 
 SEAT_LOOKUP = ["the subscription's seat limit, active seats and annual cost"]
 FREEZE_LOOKUP = ["what the Q3 SaaS renewal freeze memo says: its threshold and who must approve"]
+OFFER_Q = "What does her offer letter say she needs on day one?"
+DOC_LOOKUP = ["what the document the user asked about says"]
+OFFER_FACT = "onboarding_status: [documents/employment/maya_cohen_offer_letter.md] Maya Cohen Offer Letter: ..."
+BYOD_FACT = "policy_question: [documents/policies/byod_policy.md] BYOD: ..."
 WARM = {"messages": HIST, "facts": FACTS}
 
 # id: (planned, message, state, (requires_tools, intent, lookups_needed, fallbacks, search_query))
@@ -96,7 +100,35 @@ CASES = {
     "freeze_no_mention_untouched": (P("subscription_review"), "What is Webex's cost?", WARM, (False, "subscription_review", [], [], "")),
     # first turn + freeze both fire, in order
     "first_turn_then_freeze": (P("subscription_review"), FREEZE_MSG, {}, (True, "subscription_review", FREEZE_LOOKUP, ["requires_tools_forced_first_turn", "freeze_memo_lookup_forced"], "")),
+    # document question answered from memory
+    "doc_question_fires": (P("onboarding_status"), OFFER_Q, WARM, (True, "onboarding_status", DOC_LOOKUP, ["document_question_needs_search"], "")),
+    "doc_question_fires_keeps_lookups": (P("policy_question", lookups_needed=["a"]), "What does the equipment policy say?", WARM, (True, "policy_question", ["a", "what the document the user asked about says"], ["document_question_needs_search"], "")),
+    "doc_question_offer_letter_already_stored": (P("onboarding_status"), OFFER_Q, {**WARM, "facts": [FACTS[0], OFFER_FACT]}, (False, "onboarding_status", [], [], "")),
+    "doc_question_other_doc_stored_still_fires": (P("onboarding_status"), OFFER_Q, {**WARM, "facts": [FACTS[0], BYOD_FACT]}, (True, "onboarding_status", DOC_LOOKUP, ["document_question_needs_search"], "")),
+    "doc_question_no_noun_untouched": (P("onboarding_status"), "Now the Webex seat — is one actually available for her?", WARM, (False, "onboarding_status", [], [], "")),
+    "doc_question_refuse_untouched": (P("policy_question", refuse=True), OFFER_Q, WARM, (False, "policy_question", [], [], "")),
+    "doc_question_ambiguous_untouched": (P("ambiguous"), OFFER_Q, WARM, (False, "ambiguous", [], [], "")),
+    "doc_question_planner_already_true": (P("policy_question", True), OFFER_Q, WARM, (True, "policy_question", [], [], "")),
+    "doc_question_closes_topic_untouched": (P("other", closes_topic="the policy"), "Drop the policy question.", WARM, (False, "other", [], [], "")),
+    "doc_question_quoted_noun_ignored": (P("other"), "thanks\n> what does the policy say?", WARM, (False, "other", [], [], "")),
 }
+
+# recall, summary and pasted-text messages that must stay zero-tool (the planner said no lookup)
+ZERO_TOOL = {
+    "s2_t12_summary": "Perfect. Write me the full status summary I can send to Yael.",
+    "summarise_document": "summarise the document we discussed",
+    "recap_handbook": "recap the handbook points we covered",
+    "remind_policy": "remind me what policy I mentioned",
+    "what_did_i_memo": "what did I say about the memo?",
+    "who_was_letter": "who was the offer letter for?",
+    "drop_it_memo": "drop it, the memo question is resolved",
+    "recall_location": "Before I forget — remind me which location and start date I gave you for her.",
+    "s9_t2_pasted_thread": "Sara sent me this thread and I'm a bit lost — what here is actually mine to do?\n\n---------- Forwarded message ----------\nFrom: Sara\nSubject: open items\n\nSo - Maya, the only two that need you: sign the equipment responsibility form, and finish your profile.\nThanks,\nSara",
+    "quoted_policy_only": "thanks\n> what is the BYOD policy?\n> and the handbook?",
+}
+CASES.update({f"zero_tool_{k}": (P("onboarding_status" if k == "s9_t2_pasted_thread" else "other"), m, WARM,
+                                 (False, "onboarding_status" if k == "s9_t2_pasted_thread" else "other", [], [], ""))
+              for k, m in ZERO_TOOL.items()})
 
 
 @pytest.mark.parametrize("name", CASES)
@@ -120,7 +152,7 @@ from brain.graph.rules import RULES  # noqa: E402
 FIRES = {"requires_tools_forced_first_turn": "first_turn_forced", "requires_tools_forced_live_question": "live_question_ticket",
          "go_ahead_needs_no_lookup": "go_ahead_clears_lookups", "seat_question_is_subscription_review": "seat_from_ticket_status",
          "inventory_lookup_forced": "inventory_forced_onboarding", "equipment_policy_lookup_forced": "equipment_policy_peripheral",
-         "freeze_memo_lookup_forced": "freeze_forced"}
+         "freeze_memo_lookup_forced": "freeze_forced", "document_question_needs_search": "doc_question_fires"}
 
 
 def raw(planned):

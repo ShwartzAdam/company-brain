@@ -8,6 +8,9 @@ from brain.graph.scope import LOADOUTS
 from brain.webex import gate
 
 FREEZE_NOTE = "note: the Q3 SaaS freeze memo was looked up for this conversation"
+DOC_WORDS = re.compile(r"polic|rule|threshold|handbook|document|memo|article|eligib|guideline|procedure|contract term|"
+                       r"letter|addendum|agreement|summary|statement of work|profile|\boffer\b|\bform\b", re.I)
+_RECALL = re.compile(r"\b(remind\w*|recap\w*|summar(?:y|ise|ize)\w*|what did i|who was|drop it)\b", re.I)
 _FREEZE = re.compile(r"\bfreeze\b", re.I)
 _DEVICE = re.compile(r"\b(laptop|monitor|headset|dock|keyboard)s?\b", re.I)
 _PERIPHERAL = re.compile(r"\b(monitor|headset|dock|keyboard)s?\b", re.I)
@@ -72,6 +75,19 @@ def _freeze_memo(plan, msg, top, state, ack):
         return True
 
 
+def _document_question(plan, msg, top, state, ack):  # a first turn (no messages) is left to its own rule
+    nouns = {w for m in DOC_WORDS.finditer(top) for w in m.group(0).lower().split()} - {"rule"}  # "is it still the rule?" names nothing
+    if (plan.requires_tools or not state.get("messages") or plan.refuse or plan.intent == "ambiguous" or plan.closes_topic or ack
+            or not nouns or _RECALL.search(top)):
+        return False
+    stored = " ".join(re.findall(r"\[documents/([^\]]+)\]", " ".join(state.get("facts") or []))).lower()
+    if any(n in stored for n in nouns):
+        return False
+    plan.requires_tools = True
+    plan.lookups_needed = [*plan.lookups_needed, "what the document the user asked about says"]
+    return True
+
+
 # Order matters (later rules see earlier rules' changes). Names are the fallback names recorded on the turn.
 RULES = {
     "requires_tools_forced_first_turn": _first_turn,
@@ -81,6 +97,7 @@ RULES = {
     "inventory_lookup_forced": _inventory,
     "equipment_policy_lookup_forced": _equipment_policy,
     "freeze_memo_lookup_forced": _freeze_memo,
+    "document_question_needs_search": _document_question,
 }
 
 

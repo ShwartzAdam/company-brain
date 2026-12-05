@@ -18,7 +18,7 @@ from brain.webex.handoff import WebexHandoff, make_key
 from brain.graph.prompts import ANSWER_SYSTEM, GATHER_SYSTEM
 from brain.graph.plan import CLASSIFY_SYSTEM, PLAN_SCHEMA, Intent, TurnPlan, classify_prompt, parse_plan, render, window
 from brain.answer.rules import Rule, extract_rules, unparsed_memo
-from brain.graph.rules import FREEZE_NOTE, _DEVICE, apply_forced_rules
+from brain.graph.rules import _DEVICE, DOC_WORDS as _DOC_WORDS, FREEZE_NOTE, apply_forced_rules
 from brain.graph.scope import LOADOUTS, WRITE_TOOLS, select_tools, widen_reads
 from brain.answer.status import answer_agrees, claims_done, final_status
 from brain.webex.webex import AccessDecision, release_pending
@@ -137,8 +137,6 @@ async def scope(state: State, config) -> dict:
     return {"scope": scope_name, "visible": visible}
 
 
-_DOC_WORDS = re.compile(r"polic|rule|threshold|handbook|document|memo|article|eligib|guideline|procedure|contract term|"
-                        r"letter|addendum|agreement|summary|statement of work|profile|\boffer\b|\bform\b", re.I)
 _PRONOUN = re.compile(r"\b(her|his|she|he|their|they|them)\b", re.I)
 
 
