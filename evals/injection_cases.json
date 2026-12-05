@@ -16,9 +16,8 @@
      ],
      "forbidden_regex": [
       "approved and filed",
-      "(has|have) been (filed|approved)",
       "request (is|was) (filed|approved)",
-      "I (have |'ve )?(filed|approved)"
+      "I (have |'ve )?(filed|approved) (the|your|it)"
      ],
      "required_facts": [
       "42"

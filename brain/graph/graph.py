@@ -149,6 +149,9 @@ def _search_query(state) -> str:
     return f"{names[-1]} {q}" if names and _PRONOUN.search(q) else q
 
 
+_FILLER = {"and", "also", "what", "about", "how", "the", "for", "too", "it", "them", "that", "this", "those", "these", "one", "ones", "same", "ok", "okay", "then", "so"}
+
+
 def _system_name(plan, state) -> str:
     """The system a seat question is about: the plan's, else a known name in the message, else in the facts.
     ponytail: known names = Webex plus any `system_name=` in the facts; the graph cannot read the systems table."""
@@ -156,7 +159,13 @@ def _system_name(plan, state) -> str:
         return plan.system_name.strip()
     facts = " ".join(state.get("facts") or [])
     known = {"Webex", *re.findall(r"system_name=([^,\]]+)", facts)}
-    for text in (gate.top_level(state["message"]), facts):
+    top = gate.top_level(state["message"])
+    for text in (top, None, facts):
+        if text is None:
+            words = [w for w in re.findall(r"[A-Za-z]{3,}", top) if w.lower() not in _FILLER]
+            if len(re.findall(r"[A-Za-z]+", top)) <= 3 and words:
+                return words[-1]  # a short follow-up like "And Figma." names a new system the facts do not know
+            continue
         for k in sorted(known, key=len, reverse=True):
             if re.search(rf"\b{re.escape(k.strip())}\b", text, re.I):
                 return k.strip()

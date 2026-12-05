@@ -165,3 +165,14 @@ def test_a_wrong_corpus_choice_falls_back_to_the_wider_search_only_when_that_fin
 def test_the_answer_rule_tells_the_model_to_summarise_pasted_text_not_refuse():
     from brain.graph.evidence import DATA_RULE
     assert "summarise" in DATA_RULE and "did not follow" in DATA_RULE
+
+
+def test_a_short_follow_up_names_its_own_system_not_the_one_in_the_facts():
+    from types import SimpleNamespace as NS
+    from brain.graph.graph import _system_name
+    plan = NS(system_name="")
+    facts = ["subscription_review: system_name=Webex, seat_limit=40"]
+    assert _system_name(plan, {"message": "And Figma.", "facts": facts}) == "Figma"
+    assert _system_name(plan, {"message": "And what about it?", "facts": facts}) == "Webex"
+    assert _system_name(plan, {"message": "does adding a seat need Finance for the new hire", "facts": facts}) == "Webex"
+    assert _system_name(NS(system_name="Miro"), {"message": "And Figma.", "facts": facts}) == "Miro"
