@@ -867,3 +867,15 @@ def test_a_rules_statement_needs_no_lookup_but_the_next_turn_still_reads_the_mem
     scripted(plan("subscription_review", True), '{"tool":"search_documents","args":{"query":"Q3 freeze"}}', '{"done":true}', "ok")
     r2 = turn("E006", "What is Webex costing us annually?", "t-ack", tmp_path, "UG_IT")
     assert "freeze_memo_lookup_forced" in r2.extra["fallbacks"] and "search_documents" in r2.tool_sequence
+
+
+def test_laptop_ready_question_forces_the_asset_inventory_even_if_planner_skips(scripted, hits, tmp_path):
+    scripted(plan("onboarding_status", tools=False), '{"done":true}', "A laptop is available.")
+    r = turn("E004", "Is there a laptop ready for her?", "t-inv", tmp_path, "UG_HR")
+    assert "check_asset_inventory" in r.tool_sequence
+
+
+def test_peripheral_question_forces_a_policy_search_even_if_planner_skips(scripted, hits, tmp_path):
+    scripted(plan("onboarding_status", tools=False), '{"done":true}', "Monitors per policy.")
+    r = turn("E004", "Does she get a monitor and a headset as well?", "t-per", tmp_path, "UG_HR")
+    assert "search_documents" in r.tool_sequence
