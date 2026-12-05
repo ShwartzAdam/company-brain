@@ -70,7 +70,9 @@ class TurnPlan(BaseModel):
         "When a document must be searched: ONE focused search phrase naming the document type and the subject "
         "(e.g. 'Maya Cohen offer letter equipment', 'Q3 SaaS renewal freeze approval threshold'), without pronouns, "
         "greetings or pasted text; write job titles in full "
-        "(e.g. 'customer success manager', not 'CSM') but keep system and policy names as written; otherwise empty."))
+        "(e.g. 'customer success manager', not 'CSM') but keep system and policy names as written; keep the "
+        "process or policy word from the question next to the role "
+        "(e.g. 'promotion process customer success manager'); otherwise empty."))
     closes_topic: str = Field(default="", description=(
         "If the user closes, drops or marks resolved an earlier topic in THIS message, a short description of that topic "
         "in the user's words, naming the person; otherwise an empty string."))

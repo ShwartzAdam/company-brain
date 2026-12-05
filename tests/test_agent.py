@@ -268,6 +268,8 @@ def test_search_phrase_field_spells_out_job_titles_only():
     d = PLAN_SCHEMA["properties"]["search_query"]["description"]
     assert "job title" in d and "customer success manager" in d
     assert "abbreviations" not in d  # VPN, MFA, BYOD are written in short form in the documents
+    # one search must reach both the role page and the process page (S9 t1: titles page without the process section)
+    assert "process or policy word" in d and "promotion process customer success manager" in d
 
 
 def test_closed_topic_rows_and_turns_leave_memory_but_a_decision_stays(scripted, hits, tmp_path):
