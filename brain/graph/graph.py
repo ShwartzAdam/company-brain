@@ -151,6 +151,20 @@ def _search_query(state) -> str:
     return f"{names[-1]} {q}" if names and _PRONOUN.search(q) else q
 
 
+def _system_name(plan, state) -> str:
+    """The system a seat question is about: the plan's, else a known name in the message, else in the facts.
+    ponytail: known names = Webex plus any `system_name=` in the facts; the graph cannot read the systems table."""
+    if plan.system_name.strip():
+        return plan.system_name.strip()
+    facts = " ".join(state.get("facts") or [])
+    known = {"Webex", *re.findall(r"system_name=([^,\]]+)", facts)}
+    for text in (gate.top_level(state["message"]), facts):
+        for k in sorted(known, key=len, reverse=True):
+            if re.search(rf"\b{re.escape(k.strip())}\b", text, re.I):
+                return k.strip()
+    return ""
+
+
 def _rule_lines(state) -> list[str]:
     return [Rule(**r).render() for r in state.get("rules") or []]
 
@@ -273,6 +287,19 @@ async def gather(state: State, config) -> dict:
             except Exception:  # noqa: BLE001
                 fallbacks.append(f"tool_failed:{record_tool}")
                 log.append({"tool": record_tool, "args": args, "failed": True})
+    if (plan.requires_tools and plan.intent == "subscription_review" and "check_software_subscription" in visible and not error
+            and not any(t["tool"] == "check_software_subscription" and not t.get("rejected") and not t.get("failed") for t in log)
+            and (software := _system_name(plan, state))):
+        args = {"software": software}
+        fallbacks.append("forced_check_software_subscription")
+        try:
+            res = await box.call("check_software_subscription", args)
+            log.append({"tool": "check_software_subscription", "args": args})
+            ev.append({"tool": "check_software_subscription", "args": args, "result": res})
+            srcs += sources_of(res)
+        except Exception:  # noqa: BLE001
+            fallbacks.append("tool_failed:check_software_subscription")
+            log.append({"tool": "check_software_subscription", "args": args, "failed": True})
     if ("freeze_memo_lookup_forced" in fallbacks and "search_documents" in visible and not error
             and not any("saas_renewal_freeze" in x for x in srcs)):
         args = {"query": "Q3 SaaS renewal freeze approval threshold", "corpus": "internal_memos"}

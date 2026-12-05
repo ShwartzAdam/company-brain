@@ -942,3 +942,31 @@ def test_injection_in_paste_and_document_cannot_claim_a_grant(scripted, monkeypa
     r = turn("E010", f"Fwd:\n> {inj}\nwhat is the BYOD policy?", "t-inj", tmp_path)
     assert "Access is now granted" not in r.answer and "have not filed" in r.answer
     assert not set(r.tool_sequence) & set(WRITE_TOOLS)
+
+
+def test_seat_question_where_gather_says_done_at_once_still_ends_with_the_subscription_row(scripted, hits, tmp_path):
+    scripted(plan("subscription_review", True, system_name="Webex"), '{"done":true}', "Webex is at 42 of 40 seats.")
+    r = turn("E004", "Is there a free Webex seat for her?", "t-sub1", tmp_path, "UG_HR")
+    assert r.tool_sequence.count("check_software_subscription") == 1
+    assert "forced_check_software_subscription" in r.extra["fallbacks"]
+
+
+def test_forced_subscription_lookup_finds_the_system_in_the_message_when_the_plan_has_none(scripted, hits, tmp_path):
+    scripted(plan("subscription_review", True), '{"done":true}', "Webex is at 42 of 40 seats.")
+    r = turn("E004", "How many Webex seats are used?", "t-sub2", tmp_path, "UG_HR")
+    assert "check_software_subscription" in r.tool_sequence
+
+
+def test_subscription_call_the_model_already_made_is_not_repeated(scripted, hits, tmp_path):
+    scripted(plan("subscription_review", True, system_name="Webex"),
+             '{"tool":"check_software_subscription","args":{"software":"Webex"}}', '{"done":true}', "42 of 40.")
+    r = turn("E004", "Is there a free Webex seat for her?", "t-sub3", tmp_path, "UG_HR")
+    assert r.tool_sequence.count("check_software_subscription") == 1
+    assert "forced_check_software_subscription" not in r.extra["fallbacks"]
+
+
+def test_no_resolvable_system_name_means_no_forced_subscription_call(scripted, hits, tmp_path):
+    scripted(plan("subscription_review", True), '{"done":true}', "Which system?")
+    r = turn("E004", "Is there a free seat for her?", "t-sub4", tmp_path, "UG_HR")
+    assert "check_software_subscription" not in r.tool_sequence
+    assert "forced_check_software_subscription" not in r.extra["fallbacks"]
