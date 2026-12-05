@@ -22,7 +22,7 @@ CORPORA = ("contracts", "employment", "handbook", "internal_memos", "it_kb", "ma
 def search_documents(query: str, caller_id: str, corpus: str | None = None, k: int = config.SEARCH_K) -> list[dict]:
     if corpus not in CORPORA:
         corpus = None
-    return retrieval.search(query, caller_id, k=k, corpus=corpus)
+    return retrieval.search(retrieval.expand_acronyms(query), caller_id, k=k, corpus=corpus)
 
 
 def get_employee(query: str) -> list[dict]:
