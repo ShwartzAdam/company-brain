@@ -502,6 +502,9 @@ def resume_text(rid: str, r: dict) -> str:
     if r["released"]:
         return (f"The recorded approvals ({', '.join(sorted(r['approvals']))}) are approved, so request {rid} is released to IT. "
                 "No seat has been assigned: IT still has to assign one once capacity exists.")
+    no = ", ".join(k for k, v in r["approvals"].items() if v == "rejected")
+    if no:
+        return f"Request {rid} was rejected by {no}. Nothing has been released."
     waiting = ", ".join(k for k, v in r["approvals"].items() if v != "approved")
     return f"Request {rid} is still waiting on {waiting}. Nothing has been released."
 

@@ -59,10 +59,13 @@ def test_the_whole_webex_flow_runs_over_real_http_with_signed_calls(http_server,
     assert after["consents"] == before["consents"] + 1
     status = {a["approval_id"]: a["status"] for a in db.rows("SELECT approval_id, status FROM approvals")}
     assert status["AP001"] == "pending" and status["AP002"] == "pending"
-    c = db.conn()
-    c.execute("UPDATE approvals SET status='approved' WHERE request_id='AR001'")
-    c.commit()
-    c.close()
+    mine = asyncio.run(agent.alist_my_approvals("E006", AS_OF))
+    assert "AP001" in [a["approval_id"] for a in mine]
+    first = asyncio.run(agent.adecide_approval("E006", "AP001", "approved", AS_OF))
+    assert first["status"] == "approved"
+    waiting = asyncio.run(agent.aresume_pending("E010", "UG_REGULAR", "http1", AS_OF, checkpoint_path=tmp_path / "ck.db"))
+    assert waiting.status == "pending" and "AP002" in waiting.answer
+    asyncio.run(agent.adecide_approval("E011", "AP002", "approved", AS_OF))
     done = asyncio.run(agent.aresume_pending("E010", "UG_REGULAR", "http1", AS_OF, checkpoint_path=tmp_path / "ck.db"))
     assert done.status == "needs_human" and "No seat has been assigned" in done.answer
     assert db.rows("SELECT status FROM access_requests WHERE request_id = 'AR001'")[0]["status"] == "approved"

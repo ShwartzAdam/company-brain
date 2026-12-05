@@ -15,9 +15,9 @@ mcp = FastMCP("novaops", host=config.MCP_HOST, port=config.MCP_PORT)
 READ = [tools.search_documents, tools.get_employee, tools.list_direct_reports,
         tools.check_software_subscription, tools.get_contract, tools.list_onboarding_tasks,
         tools.check_asset_inventory, tools.list_employee_tickets, tools.read_approval,
-        tools.list_access_requests, tools.seat_assignment_status]
+        tools.list_access_requests, tools.seat_assignment_status, tools.list_my_approvals]
 WRITE = [tools.create_access_request, tools.create_ticket, tools.request_approval, tools.release_access,
-         tools.record_consent]
+         tools.record_consent, tools.decide_approval]
 
 
 def authorize(fn, meta: dict, kw: dict) -> None:

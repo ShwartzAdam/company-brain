@@ -241,6 +241,37 @@ def request_approval(caller_id: str, approval_id: str, consent_id: str, conversa
     return release_write("approval_request", f"ap:{approval_id}:{conversation_id}", as_of, fn)
 
 
+def list_my_approvals(caller_id: str) -> list[dict]:
+    return _cite(db.rows("SELECT a.approval_id, a.request_id, a.status, a.decision_reason, q.employee_id, e.full_name, "
+                         "s.system_name FROM approvals a JOIN access_requests q ON a.request_id = q.request_id "
+                         "JOIN employees e ON q.employee_id = e.employee_id JOIN systems s ON q.system_id = s.system_id "
+                         "WHERE a.approver_id = ? AND a.status = 'pending' ORDER BY a.approval_id", (caller_id,)),
+                 "approvals", "approval_id")
+
+
+def decide_approval(caller_id: str, approval_id: str, decision: str, conversation_id: str, as_of: str) -> dict:
+    if decision not in ("approved", "rejected"):
+        raise ValueError("decision must be 'approved' or 'rejected'")
+    a = db.rows("SELECT approver_id, status FROM approvals WHERE approval_id = ?", (approval_id,))
+    if not a:
+        raise ValueError(f"no approval {approval_id!r}")
+    if a[0]["approver_id"] != caller_id:
+        raise PermissionError(f"{caller_id} is not the approver of {approval_id}")
+    if a[0]["status"] == decision:
+        return {"replayed": True, "entity_id": approval_id, "status": decision}
+    if a[0]["status"] != "pending":
+        raise ValueError(f"{approval_id} is already {a[0]['status']}: only a pending approval can be decided")
+
+    def fn(c):
+        c.execute("UPDATE approvals SET status = ? WHERE approval_id = ? AND status = 'pending'", (decision, approval_id))
+        ev = _next_id(c, "audit_log", "event_id", "EV")
+        c.execute("INSERT INTO audit_log (event_id, entity_type, entity_id, event_type, actor_employee_id, "
+                  "created_at, notes) VALUES (?,?,?,?,?,?,?)",
+                  (ev, "approval", approval_id, f"approval_{decision}", caller_id, as_of, conversation_id))
+        return approval_id, {"status": decision}
+    return release_write("approval_decision", f"dec:{approval_id}", as_of, fn)
+
+
 def release_access(caller_id: str, request_id: str, consent_id: str, conversation_id: str, as_of: str) -> dict:
     def fn(c):
         r = c.execute("SELECT q.employee_id, q.status, s.system_name FROM access_requests q "
