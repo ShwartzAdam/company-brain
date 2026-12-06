@@ -41,13 +41,17 @@ def _run_id(case, as_of) -> str:
     return f"RR-{case['system'].upper()}-{store.day(as_of)[:4]}"
 
 
-def _decision_request(run, case) -> Message:
+def _decision_request(run, case, inc=None) -> Message:
     s = run["scope"]
+    limit = config.Q3_APPROVAL_THRESHOLD
+    fin = (f"Increment: USD {inc} a year against the Q3 Finance threshold of USD {limit} on incremental spend: "
+           f"{'above it, so Finance approval is required' if inc > limit else 'below it, so the threshold alone does not route this to Finance'}"
+           ". An open Finance approval and a required security review still need clearing.\n") if inc is not None else ""
     return Message(
         f"decision-request:{run['run_id']}", run["run_id"], "slack", "decision_request", run["approver_id"],
         f"Decision needed: {case['system']} renewal ({run['contract_id']})",
         f"Recommendation: {run['recommendation']}. {run['rationale']} Uncertainty: {case['uncertainty']}.\n"
-        f"Scope to approve: action {s['action']}, {s['seat_limit']} seats, price ceiling USD {s['max_annual_cost_usd']}, "
+        f"{fin}Scope to approve: action {s['action']}, {s['seat_limit']} seats, price ceiling USD {s['max_annual_cost_usd']}, "
         f"term {s['term_start_date']} to {s['term_end_date']}.\n"
         "This is a recommendation, not an authorization: nothing goes to the supplier until you approve and the "
         "security review and the Finance approval are complete.")
@@ -76,7 +80,8 @@ def run_schedule(db_path, as_of: str, notifier, provider) -> dict:
                 notifier_msgs.append((rid, k))
         c.commit()
         for rid, k in notifier_msgs:   # other in-window cases stay visible in renewal_cases with owner, reason, next action
-            notifier.send(_decision_request(_run(c, rid), k), as_of)
+            run = _run(c, rid)
+            notifier.send(_decision_request(run, k, increment(c, run, run["scope"])), as_of)
         # every run wakes on every schedule, in or out of the window: the effective date is after the old term ends
         ids = [r["run_id"] for r in c.execute("SELECT run_id FROM renewal_runs ORDER BY run_id").fetchall()]
         for rid in ids:
@@ -85,6 +90,11 @@ def run_schedule(db_path, as_of: str, notifier, provider) -> dict:
         return {"as_of": store.day(as_of), "cases": cases, "runs": ids}
     finally:
         c.close()
+
+
+def increment(c, run, scope) -> int:
+    return scope["max_annual_cost_usd"] - store.one(c, "SELECT annual_cost FROM contracts WHERE contract_id = ?",
+                                                    (run["contract_id"],))["annual_cost"]
 
 
 def _missing(c, run) -> list[str]:
@@ -103,7 +113,9 @@ def _missing(c, run) -> list[str]:
     if k["security_review_required"] and not store.one(c, "SELECT 1 FROM renewal_clearances WHERE run_id = ? AND kind = 'security'",
                                                        (run["run_id"],)):
         miss.append("security_review")
-    if any(a["status"] not in RESOLVED for a in _expansion(c, _system_id(c, run["contract_id"]))):
+    exp = _expansion(c, _system_id(c, run["contract_id"]))
+    if any(a["status"] not in RESOLVED for a in exp) or (not exp and d and d["approved_scope"] and increment(c, run, json.loads(
+            d["approved_scope"])) > config.Q3_APPROVAL_THRESHOLD):   # the Q3 limit applies to the increment, not the total
         miss.append("finance_approval")
     return miss
 
@@ -149,10 +161,13 @@ def _event_effect(c, db_path, run, ev, as_of):
     if t == "internal_approval":
         if actor != run["approver_id"]:
             return "rejected", f"{actor} is not the approver ({run['approver_id']})"
-        if store.one(c, "SELECT 1 FROM renewal_decisions WHERE run_id = ?", (run["run_id"],)):
-            return "ignored", "the run already has an internal decision"
         if ev["decision"] not in ("approved", "rejected") or (ev["decision"] == "approved" and not ev.get("approved_scope")):
             return "rejected", "approval without a decision or approved scope"
+        prior = store.one(c, "SELECT decision FROM renewal_decisions WHERE run_id = ?", (run["run_id"],))
+        if prior:   # a later reject revokes an approval until the supplier email has gone out; nothing else changes a decision
+            if not (prior["decision"] == "approved" and ev["decision"] == "rejected" and run["stage"] == "awaiting_internal"):
+                return "ignored", "the run already has an internal decision"
+            c.execute("DELETE FROM renewal_decisions WHERE run_id = ?", (run["run_id"],))
         c.execute("INSERT INTO renewal_decisions VALUES (?,?,?,?,?)", (run["run_id"], ev["decision"], actor,
                   store.jl(ev["approved_scope"]) if ev.get("approved_scope") else None, ev["event_id"]))
     elif t == "finance_clearance":
