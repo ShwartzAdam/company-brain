@@ -29,7 +29,7 @@ and it is how every trace gets found.
 | --------------------------- | ------ | ----- |
 | 1 — Maya · HR and onboarding | required | Built; live replays pass most turns, known gaps in section 6 |
 | 2 — Webex · IT operations    | required | Built; idempotency, pause and resume (W-I-01/02/03) pass on replay |
-| 3 — Vendor · CRM extraction  | optional, +5 | Built (`vendor/`); V-I-01..03 ran live on `19f78f3`, each trace read back in Langfuse (extraction span, no warnings) |
+| 3 — Vendor · CRM extraction  | optional, +5 | Built (`vendor/`); V-I-01..03 ran live with the final Vendor code (0, 1 and 2 missing required fields), each trace read back in Langfuse (extraction span, no warnings) |
 | 4 — Renewal · contract renewal | optional, +10 | Built (`renewal/`); offline tests plus one live submission run of 3 cases (R-I-01..03) on the real `state/brain.db` (SUB001 seat limit 40 to 50, annual cost 22000, one `audit_log` row; conditional and ambiguous changed nothing and ended `needs_human`), each trace read back in Langfuse; not part of the 27-trace run |
 
 | Optional stage | Done | Evidence |
