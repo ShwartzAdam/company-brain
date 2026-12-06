@@ -116,3 +116,16 @@ _START = re.compile(r"\[db:employees/\w+\][^\n]*?\bstart_date=(\d{4}-\d{2}-\d{2}
 def upcoming_start_date(facts: list[str], as_of: str) -> str | None:
     dates = {m.group(1) for f in facts for m in [_START.search(f)] if m and m.group(1) >= as_of[:10]}
     return dates.pop() if len(dates) == 1 else None
+
+
+def employees(state: dict) -> dict:
+    seen = {}
+    for f in state.get("facts") or []:
+        m = re.search(r"\[db:employees/(E\d+)\].*?full_name=([^,]+)", f)
+        if m:
+            seen[m.group(1)] = m.group(2).strip()
+    for e in state.get("evidence") or []:
+        for r in e["result"] if isinstance(e["result"], list) else []:
+            if isinstance(r, dict) and r.get("employee_id") and r.get("full_name"):
+                seen[r["employee_id"]] = r["full_name"]
+    return seen

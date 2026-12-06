@@ -13,13 +13,14 @@ from brain.answer import checklist
 from brain.webex import gate
 from brain.answer.reask import has_expansion_approval, plain_field_names, reask_instruction
 from brain.answer.claims import clean_citations, flag_uncited, ground
-from brain.graph.evidence import (ambiguous_first_name, upcoming_start_date, evidence_text, live_evidence, render_evidence,
+from brain.graph.evidence import (employees, ambiguous_first_name, upcoming_start_date, evidence_text, live_evidence, render_evidence,
                             row_facts, sources_of)
 from brain.webex.handoff import WebexHandoff, make_key
 from brain.graph.prompts import ANSWER_SYSTEM, GATHER_SYSTEM
 from brain.graph.plan import CLASSIFY_SYSTEM, PLAN_SCHEMA, Intent, TurnPlan, classify_prompt, parse_plan, render, window
 from brain.answer.rules import Rule, extract_rules, unparsed_memo
-from brain.graph.rules import _DEVICE, DOC_WORDS as _DOC_WORDS, FREEZE_NOTE, apply_forced_rules
+from brain.graph import forced
+from brain.graph.rules import FREEZE_NOTE, apply_forced_rules
 from brain.graph.scope import LOADOUTS, WRITE_TOOLS, select_tools, widen_reads
 from brain.answer.status import answer_agrees, claims_done, final_status
 from brain.webex.webex import AccessDecision, release_pending
@@ -138,41 +139,6 @@ async def scope(state: State, config) -> dict:
     return {"scope": scope_name, "visible": visible}
 
 
-_PRONOUN = re.compile(r"\b(her|his|she|he|their|they|them)\b", re.I)
-
-
-def _search_query(state) -> str:
-    planned = str((state.get("plan") or {}).get("search_query") or "").strip()[:200]
-    if planned and not _PRONOUN.search(planned):
-        return planned
-    q = gate.top_level(state["message"]).strip()[:300]
-    names = list(_employees(state).values())
-    return f"{names[-1]} {q}" if names and _PRONOUN.search(q) else q
-
-
-_FILLER = {"and", "also", "what", "about", "how", "the", "for", "too", "it", "them", "that", "this", "those", "these", "one", "ones", "same", "ok", "okay", "then", "so"}
-
-
-def _system_name(plan, state) -> str:
-    """The system a seat question is about: the plan's, else a known name in the message, else in the facts.
-    ponytail: known names = Webex plus any `system_name=` in the facts; the graph cannot read the systems table."""
-    if plan.system_name.strip():
-        return plan.system_name.strip()
-    facts = " ".join(state.get("facts") or [])
-    known = {"Webex", *re.findall(r"system_name=([^,\]]+)", facts)}
-    top = gate.top_level(state["message"])
-    for text in (top, None, facts):
-        if text is None:
-            words = [w for w in re.findall(r"[A-Za-z]{3,}", top) if w.lower() not in _FILLER]
-            if len(re.findall(r"[A-Za-z]+", top)) <= 3 and words:
-                return words[-1]  # a short follow-up like "And Figma." names a new system the facts do not know
-            continue
-        for k in sorted(known, key=len, reverse=True):
-            if re.search(rf"\b{re.escape(k.strip())}\b", text, re.I):
-                return k.strip()
-    return ""
-
-
 def _rule_lines(state) -> list[str]:
     return [Rule(**r).render() for r in state.get("rules") or []]
 
@@ -245,108 +211,8 @@ async def gather(state: State, config) -> dict:
         log.append({"tool": name, "args": args})
         ev.append({"tool": name, "args": args, "result": res})
         srcs += found
-    plan = TurnPlan(**state["plan"])
-    if (plan.requires_tools and "search_documents" in visible and not error
-            and not any(t["tool"] == "search_documents" and not t.get("rejected") and not t.get("failed") for t in log)
-            and (plan.intent == "policy_question" or "equipment_policy_lookup_forced" in fallbacks or any(_DOC_WORDS.search(x) for x in needed)
-                 or _DOC_WORDS.search(gate.top_level(state["message"])))):
-        args = {"query": _search_query(state)}
-        fallbacks.append("forced_document_search")
-        try:
-            res = await box.call("search_documents", args)
-            log.append({"tool": "search_documents", "args": args})
-            ev.append({"tool": "search_documents", "args": args, "result": res})
-            srcs += sources_of(res)
-        except Exception as e:  # noqa: BLE001
-            fallbacks.append("tool_failed:search_documents")
-            log.append({"tool": "search_documents", "args": args, "failed": True})
-            ev.append({"tool": "search_documents", "args": args, "result": f"ERROR: search failed ({str(e)[:200]}). Say the document could not be searched."})
-    done_q = {str((t.get("args") or {}).get("query", "")).strip().lower()
-              for t in log if t["tool"] == "search_documents" and not t.get("rejected") and not t.get("failed")}
-    if (plan.intent == "policy_question" and len(needed) >= 2 and done_q and "search_documents" in visible and not error
-            and "forced_document_search" not in fallbacks):
-        for q in [x.strip() for x in needed[:2] if x.strip() and x.strip().lower() not in done_q]:
-            args = {"query": q[:200]}
-            fallbacks.append("listed_lookups_searched")
-            try:
-                res = await box.call("search_documents", args)
-                log.append({"tool": "search_documents", "args": args})
-                ev.append({"tool": "search_documents", "args": args, "result": res})
-                srcs += sources_of(res)
-            except Exception:  # noqa: BLE001  the first search already gave evidence
-                fallbacks.append("tool_failed:search_documents")
-                log.append({"tool": "search_documents", "args": args, "failed": True})
-    if ("inventory_lookup_forced" in fallbacks and "check_asset_inventory" in visible and not error
-            and not any(t["tool"] == "check_asset_inventory" and not t.get("rejected") and not t.get("failed") for t in log)):
-        args = {"asset_type": _DEVICE.search(gate.top_level(state["message"])).group(1).lower()}
-        try:
-            res = await box.call("check_asset_inventory", args)
-            log.append({"tool": "check_asset_inventory", "args": args})
-            ev.append({"tool": "check_asset_inventory", "args": args, "result": res})
-            srcs += sources_of(res)
-        except Exception:  # noqa: BLE001
-            fallbacks.append("tool_failed:check_asset_inventory")
-    record_tool = {"onboarding_status": "list_onboarding_tasks", "ticket_status": "list_employee_tickets"}.get(plan.intent)
-    if (plan.requires_tools and record_tool and record_tool in visible and not error
-            and not any(t["tool"] == record_tool and not t.get("rejected") and not t.get("failed")
-                        and re.fullmatch(r"E\d+", str((t.get("args") or {}).get("employee_id", ""))) for t in log)):
-        ids = {r["employee_id"] for e in ev if e["tool"] == "get_employee" and isinstance(e["result"], list)
-               for r in e["result"] if isinstance(r, dict) and r.get("employee_id")}
-        if not ids and re.search(r"\b(my|me|i|i'm)\b", state["message"], re.I):
-            ids = {box.caller_id}
-        if not ids:
-            src = {"list_onboarding_tasks": "[db:onboarding_tasks/", "list_employee_tickets": "[db:tickets/"}[record_tool]
-            known = [m.group(1) for f in state.get("facts") or [] if f.startswith(f"{plan.intent}: ") and src in f
-                     for m in [re.search(r"employee_id=(E\d+)", f)] if m]
-            ids = {known[-1]} if known else ids
-            fallbacks.append(f"employee_from_facts:{sorted(set(known))}")
-        if len(ids) == 1:
-            args = {"employee_id": ids.pop()}
-            fallbacks.append(f"forced_{record_tool}")
-            try:
-                res = await box.call(record_tool, args)
-                log.append({"tool": record_tool, "args": args})
-                ev.append({"tool": record_tool, "args": args, "result": res})
-                srcs += sources_of(res)
-            except Exception:  # noqa: BLE001
-                fallbacks.append(f"tool_failed:{record_tool}")
-                log.append({"tool": record_tool, "args": args, "failed": True})
-    if (plan.requires_tools and "check_software_subscription" in visible and not error
-            and (plan.intent == "subscription_review" or (plan.intent == "access_request" and plan.system_name.strip()))
-            and not any(t["tool"] == "check_software_subscription" and not t.get("rejected") and not t.get("failed") for t in log)
-            and (software := _system_name(plan, state))):
-        args = {"software": software}
-        fallbacks.append("forced_check_software_subscription")
-        try:
-            res = await box.call("check_software_subscription", args)
-            log.append({"tool": "check_software_subscription", "args": args})
-            ev.append({"tool": "check_software_subscription", "args": args, "result": res})
-            srcs += sources_of(res)
-        except Exception:  # noqa: BLE001
-            fallbacks.append("tool_failed:check_software_subscription")
-            log.append({"tool": "check_software_subscription", "args": args, "failed": True})
-    if ("freeze_memo_lookup_forced" in fallbacks and "search_documents" in visible and not error
-            and not any("saas_renewal_freeze" in x for x in srcs)):
-        args = {"query": "Q3 SaaS renewal freeze approval threshold", "corpus": "internal_memos"}
-        try:
-            res = await box.call("search_documents", args)
-            log.append({"tool": "search_documents", "args": args})
-            ev.append({"tool": "search_documents", "args": args, "result": res})
-            srcs += sources_of(res)
-        except Exception as e:  # noqa: BLE001  the memo lookup failing must not fail the whole turn
-            fallbacks.append("tool_failed:search_documents")
-            log.append({"tool": "search_documents", "args": args, "failed": True})
-    if (plan.intent == "access_request" and plan.system_name.strip() and "search_documents" in visible and not error
-            and not any("it_kb" in x for x in srcs)):
-        args = {"query": f"{plan.system_name} license login account not licensed", "corpus": "it_kb"}
-        try:
-            res = await box.call("search_documents", args)
-            log.append({"tool": "search_documents", "args": args})
-            ev.append({"tool": "search_documents", "args": args, "result": res})
-            srcs += sources_of(res)
-        except Exception as e:  # noqa: BLE001  a missing helper search must not fail the whole turn
-            fallbacks.append("tool_failed:search_documents(it_kb)")
-            log.append({"tool": "search_documents", "args": args, "failed": True})
+    await forced.run_forced(box, forced.Turn(TurnPlan(**state["plan"]), state, visible, needed, error, box.caller_id,
+                                             ev, log, srcs, fallbacks))
     _io({"visible_tools": visible, "lookups_needed": needed},
         {"tool_sequence": [t["tool"] for t in log], "rejected": [t["tool"] for t in log if t.get("rejected")],
          "sources": sorted(set(srcs)), "error": error}, nudged=nudged)
@@ -370,25 +236,12 @@ async def rearm(state: State, config) -> dict:
     return {"visible": wide, "rearmed": True}
 
 
-def _employees(state: State) -> dict:
-    seen = {}
-    for f in state.get("facts") or []:
-        m = re.search(r"\[db:employees/(E\d+)\].*?full_name=([^,]+)", f)
-        if m:
-            seen[m.group(1)] = m.group(2).strip()
-    for e in state.get("evidence") or []:
-        for r in e["result"] if isinstance(e["result"], list) else []:
-            if isinstance(r, dict) and r.get("employee_id") and r.get("full_name"):
-                seen[r["employee_id"]] = r["full_name"]
-    return seen
-
-
 @_node("handoff")
 async def handoff(state: State, config) -> dict:
     plan = TurnPlan(**state["plan"])
     cfg = config["configurable"]
     caller = cfg["toolbox"].caller_id
-    me = _employees(state).get(caller, "").lower()
+    me = employees(state).get(caller, "").lower()
     subj = plan.subject_name.strip()
     about_me = (not subj or bool(_GENERIC_SUBJECT.search(subj)) or subj.lower() in (me, caller.lower()))
     mine = (about_me and gate.self_request(state["message"]) and not gate.blocks_filing(state.get("constraints")))
@@ -403,7 +256,7 @@ async def handoff(state: State, config) -> dict:
     if plan.intent != "access_request" or not (explicit or mine):
         _io({"intent": plan.intent}, {"handoff": None}, reason="no consent for a handoff on this turn")
         return {"handoff": None}
-    seen = _employees(state)
+    seen = employees(state)
     if not about_me and not any(n.lower() == subj.lower() for n in seen.values()):
         for r in await cfg["toolbox"].call("get_employee", {"query": subj}):
             if isinstance(r, dict) and r.get("employee_id"):
