@@ -332,8 +332,8 @@ async def answer(state: State, config) -> dict:
                 f"Evidence:\n{ev_text}\n\nQuestion:\n{gate.without_quotes(state['message'])}")
         if state.get("handoff"):
             body += (f"\n\nA handoff to the Webex workflow was recorded as PENDING for {state['handoff']['subject_employee_id']} "
-                     f"({state['handoff']['system']}). Say it is recorded as a pending handoff and that nothing is filed, approved or granted yet; "
-                     "do not say it has not been filed and is also pending.")
+                     f"({state['handoff']['system']}), after the user's explicit go-ahead. Say it is recorded as a pending handoff and that nothing is filed, "
+                     "approved or granted yet. Do not say the user told you not to file, and do not say it has not been filed and is also pending.")
         text = llm.complete([{"role": "user", "content": body}], ANSWER_SYSTEM.format(status=status), max_tokens=700)
         fix = reask_instruction(gate.without_quotes(state["message"]), text, has_expansion_approval(evid), bool(plan.closes_topic),
                               [r["threshold_usd"] for r in rules.values()])
@@ -382,7 +382,7 @@ async def answer(state: State, config) -> dict:
         start = upcoming_start_date([*(state.get("facts") or []), *row_facts(evid)], config["configurable"].get("as_of", ""))
         if start and not any(f in text for f in _date_forms(start)):
             text += f" Start date: {start}."
-    _io({"evidence_items": len(evid), "handoff": bool(h)}, {"answer": text[:400], "status": status})
+    _io({"evidence_items": len(evid), "handoff": bool(h)}, {"answer": text, "status": status})
     cl = checklist.build(evid)
     return {"answer": text, "status": status, "fallbacks": fallbacks, "checklist": cl.model_dump() if cl else None, "facts": _union(state.get("facts"), [*(FREEZE_NOTE for _ in [0] if any("saas_renewal_freeze" in x for e in evid for x in sources_of(e["result"]))),
                                                   *(f"{plan.intent}: {f}" for f in row_facts(evid))], closed=state.get("closed") or (), current=plan.intent), "rules": state["rules"],

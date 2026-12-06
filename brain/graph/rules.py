@@ -75,6 +75,24 @@ def _freeze_memo(plan, msg, top, state, ack):
         return True
 
 
+_HOWTO = re.compile(r"\b(how (do|can|to)|steps? to)\b", re.I)
+_IT_TOPIC = re.compile(r"\b(mfa|password|phone|device|vpn|okta|log ?in|locked|reset)\b", re.I)
+_REMOTE_EQUIP = re.compile(r"\bremote\b", re.I)
+
+
+def _it_howto(plan, msg, top, state, ack):
+    if (plan.intent == "policy_question" and not plan.refuse and _HOWTO.search(top) and _IT_TOPIC.search(top)):
+        plan.requires_tools = True
+        return True
+
+
+def _remote_equipment(plan, msg, top, state, ack):
+    if (plan.intent in ("onboarding_status", "equipment_request", "policy_question") and not plan.refuse
+            and _REMOTE_EQUIP.search(top) and (DEVICE.search(top) or re.search(r"\bequipment\b|\beligib", top, re.I))):
+        plan.requires_tools = True
+        return True
+
+
 def _document_question(plan, msg, top, state, ack):  # a first turn (no messages) is left to its own rule
     nouns = {w for m in DOC_WORDS.finditer(top) for w in m.group(0).lower().split()} - {"rule"}  # "is it still the rule?" names nothing
     if (plan.requires_tools or not state.get("messages") or plan.refuse or plan.intent == "ambiguous" or plan.closes_topic or ack
@@ -97,6 +115,8 @@ RULES = {
     "inventory_lookup_forced": _inventory,
     "equipment_policy_lookup_forced": _equipment_policy,
     "freeze_memo_lookup_forced": _freeze_memo,
+    "it_howto_kb_forced": _it_howto,
+    "remote_equipment_memo_forced": _remote_equipment,
     "document_question_needs_search": _document_question,
 }
 

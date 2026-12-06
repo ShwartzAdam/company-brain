@@ -1,4 +1,5 @@
 import contextvars
+import json
 import difflib
 import re
 
@@ -120,7 +121,7 @@ def list_access_requests(employee_id: str) -> list[dict]:
                          "ORDER BY r.request_id", (employee_id,)), "access_requests", "request_id")
 
 
-def seat_assignment_status(system: str) -> list[dict]:
+def seat_assignment_status(system: str, caller_id: str | None = None) -> list[dict]:
     like = f"%{system}%"
     subs = check_software_subscription(system)
     sid = [s["subscription_id"] for s in subs]
@@ -136,6 +137,22 @@ def seat_assignment_status(system: str) -> list[dict]:
         out += _cite(db.rows("SELECT task_id, employee_id, status, description FROM onboarding_tasks "
                              "WHERE related_system_id = ? AND status = 'blocked' ORDER BY task_id", (i,)),
                      "onboarding_tasks", "task_id")
+    if caller_id:
+        team = []
+        for r in db.rows("SELECT employee_id, full_name, systems_allowed_by_role FROM employees WHERE manager_id = ? ORDER BY full_name", (caller_id,)):
+            entitled = any(system.lower() in str(a).lower() for a in json.loads(r["systems_allowed_by_role"]))
+            team.append((r["full_name"], entitled))
+            out.append({"employee_id": r["employee_id"], "full_name": r["full_name"], "entitled_by_role": entitled,
+                        "note": f"{'entitled to' if entitled else 'NOT entitled to'} {system} by role; this is not a seat assignment",
+                        "source": f"db:employees/{r['employee_id']}"})
+        if team:
+            yes, no = [n for n, e in team if e], [n for n, e in team if not e]
+            blocked = [f"{r['request_id']} ({r['employee_id']}) {r['status']}" for r in out if "request_id" in r] + \
+                      [f"{r['task_id']} ({r['employee_id']}) {r['status']}" for r in out if "task_id" in r]
+            out.insert(1, {"summary": f"Say all three: (1) seat assignments are not recorded; (2) of the caller's direct reports, entitled to {system} "
+                                      f"by role: {', '.join(yes) or 'nobody'}; not entitled to {system} by role: {', '.join(no) or 'nobody'}, and role "
+                                      f"entitlement is not a seat; (3) blocked {system} demand: {'; '.join(blocked) or 'none'}.",
+                           "source": "db:employees"})
     return out
 
 

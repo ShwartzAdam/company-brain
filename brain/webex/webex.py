@@ -1,3 +1,4 @@
+import re
 from datetime import date
 from typing import Literal
 
@@ -92,6 +93,8 @@ class WebexWorkflow:
         if sub.get("renewal_date"):
             days = (date.fromisoformat(sub["renewal_date"][:10]) - date.fromisoformat(ctx["as_of"][:10])).days
             facts.append(Fact(text=f"the contract renews {sub['renewal_date']} ({days} days from {ctx['as_of'][:10]})", source=sub["source"]))
+        if (why := re.match(r"eligible by (\w+)", str(ar.get("decision_reason") or ""), re.I)):
+            facts.insert(0, Fact(text=f"{h.subject_employee_id} is eligible for {ar['system_name']} by {why.group(1).lower()}", source=ar["source"]))
         facts += [Fact(text=f"{t['ticket_id']} is {t['status']}", source=t["source"]) for t in tickets[:1]]
         facts += [Fact(text=f"{ar['request_id']} is {ar['status']}", source=ar["source"])]
         facts += [Fact(text=f"{a['approval_id']} ({a['request_type']}, approver {a['approver_id']}) is {a['status']}", source=a["source"]) for a in aps]

@@ -146,8 +146,24 @@ def _it_kb(t: Turn) -> list[Lookup]:
     return []
 
 
+def _it_howto_kb(t: Turn) -> list[Lookup]:
+    if ("it_howto_kb_forced" in t.fallbacks and _open(t, "search_documents")
+            and not any("it_kb/okta_device_change" in x for x in t.srcs) and _used(t, "search_documents")):
+        return [Lookup("search_documents", {"query": gate.top_level(t.state["message"]).strip()[:200], "corpus": "it_kb"},
+                       fail="tool_failed:search_documents(it_kb)")]
+    return []
+
+
+def _remote_equipment_memo(t: Turn) -> list[Lookup]:
+    if ("remote_equipment_memo_forced" in t.fallbacks and _open(t, "search_documents")
+            and not any("remote_equipment_budget_update" in x for x in t.srcs)):
+        return [Lookup("search_documents", {"query": "remote equipment budget update", "corpus": "internal_memos"},
+                       fail="tool_failed:search_documents(memos)")]
+    return []
+
+
 # Order matters: a step reads what the earlier steps added to the turn's log and sources.
-STEPS = (_document_search, _listed_lookups, _inventory, _record, _subscription, _freeze_memo, _it_kb)
+STEPS = (_document_search, _listed_lookups, _inventory, _record, _subscription, _freeze_memo, _it_kb, _it_howto_kb, _remote_equipment_memo)
 
 
 async def _call(box, t: Turn, lk: Lookup) -> None:
