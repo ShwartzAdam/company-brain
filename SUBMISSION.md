@@ -30,7 +30,7 @@ and it is how every trace gets found.
 | 1 — Maya · HR and onboarding | required | Built; live replays pass most turns, known gaps in section 6 |
 | 2 — Webex · IT operations    | required | Built; idempotency, pause and resume (W-I-01/02/03) pass on replay |
 | 3 — Vendor · CRM extraction  | optional, +5 | Built (`vendor/`); V-I-01..03 ran live on `19f78f3`, each trace read back in Langfuse (extraction span, no warnings) |
-| 4 — Renewal · contract renewal | optional, +10 | Built (`renewal/`); offline tests plus one live rehearsal of 3 cases; not part of the 27-trace run |
+| 4 — Renewal · contract renewal | optional, +10 | Built (`renewal/`); offline tests plus one live submission run of 3 cases (R-I-01..03) on the real `state/brain.db` (SUB001 seat limit 40 to 50, annual cost 22000, one `audit_log` row; conditional and ambiguous changed nothing and ended `needs_human`), each trace read back in Langfuse; not part of the 27-trace run |
 
 | Optional stage | Done | Evidence |
 | ------------------------------- | -------- | -------- |
@@ -105,9 +105,9 @@ blank if you did not run it.
 
 | Item | Turn | Trace ID |
 | ---- | ---- | -------- |
-| `R-I-01` | — | b70b0986c61fc213708cfa93c6662dba |
-| `R-I-02` | — | 37de5a4feef4f202a07f848ad2bffb9a |
-| `R-I-03` | — | db8113f06799e333cc1964580a71440a |
+| `R-I-01` | — | f59a88f799ead200f455e5a330a965a4 |
+| `R-I-02` | — | a7ffb5c00e3a72b737f4f93a56c4c0ec |
+| `R-I-03` | — | 00f3c110c8820b82783767757931ff1b |
 
 ---
 
