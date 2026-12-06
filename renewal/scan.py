@@ -79,5 +79,7 @@ def scan(c, as_of: str) -> list[dict]:
             case.update(recommendation="renew_as_is", uncertainty="low", scope=None, reason=(
                 f"Utilization {k['active_seats']}/{k['seat_limit']}, no blocked demand, no owner conflict."), next_action=(
                 f"{k['db_manager']} to confirm the renewal; notice deadline {deadline.isoformat()}."))
+        if k["security_review_required"] and case["recommendation"] != "escalate":
+            case["next_action"] += " A security review is required before renewal or expansion."
         out.append(case)
     return out

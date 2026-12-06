@@ -75,13 +75,20 @@ def test_invented_value_is_dropped_not_kept():
     assert any("legal_name" in c for c in r["conflicts"])
 
 
-def test_bad_model_reply_raises_after_one_call():
-    reply = dict(CASES["cases"][0]["model_reply"], renewal_type="N/A")
+def test_out_of_enum_value_becomes_null_with_a_conflict_after_one_call():
+    reply = dict(CASES["cases"][0]["model_reply"], renewal_type="N/A", data_sensitivity="Secret")
     b = Model(reply)
     llm.set_backend(b)
-    with pytest.raises(ValueError):
-        vx.extract_vendor("x", "formal_document", "text")
-    assert b.calls == 1
+    r = vx.extract_vendor("x", "formal_document", "text " + CASES["cases"][0]["model_reply"]["vendor_name"])
+    assert b.calls == 1 and r["record"]["renewal_type"] is None and r["record"]["data_sensitivity"] is None
+    assert {"renewal_type", "data_sensitivity"} <= set(r["missing_required_fields"]) and len(r["conflicts"]) >= 2
+
+
+def test_invented_payment_terms_are_dropped():
+    reply = dict(CASES["cases"][1]["model_reply"], payment_terms="Net 60 days")   # the email chain never states them
+    r, _ = run(CASES["cases"][1], reply)
+    assert r["record"]["payment_terms"] is None and "payment_terms" in r["missing_required_fields"]
+    assert any("payment_terms" in c for c in r["conflicts"])
 
 
 def test_unreadable_date_becomes_null_with_a_conflict():

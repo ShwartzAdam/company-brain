@@ -16,6 +16,7 @@ SCHEMA = json.loads((VENDOR_DIR / "schemas" / "vendor_extraction_result.schema.j
 _REC = SCHEMA["$defs"]["vendor_crm_record"]["properties"]
 REQUIRED = [k for k, v in _REC.items() if v["x-crm-required"]]
 FIELDS = list(_REC)
+ENUMS = {k: [x for x in v["enum"] if x is not None] for k, v in _REC.items() if "enum" in v}
 SOURCE_TYPES = {"formal_vendor_intake": "formal_document", "procurement_email_chain": "email_chain",
                 "discovery_call_transcript": "call_transcript"}
 # a non-null value of these must literally appear in the source, else it is dropped (never guessed)
@@ -56,6 +57,8 @@ def tool_schema() -> dict:
         if "$ref" in v:
             v = SCHEMA["$defs"]["nullable_string"]
         v.pop("format", None)
+        if "enum" in v:   # an out-of-list value becomes null with a conflict in assemble, not an exception
+            v = {"type": ["string", "null"]}
         if k in ("contract_start_date", "contract_end_date"):
             v = {"type": ["string", "null"]}
         if k == "annual_cost_usd":
@@ -130,6 +133,14 @@ def assemble(source_id: str, source_type: str, text: str, raw: dict) -> dict:
         if rec[k] is not None and rec[k].lower() not in low:
             conflicts.append(f"{k}: {rec[k]!r} does not appear in the source, dropped")
             rec[k] = None
+    for k, allowed in ENUMS.items():
+        if rec[k] is not None and rec[k] not in allowed:
+            conflicts.append(f"{k}: {rec[k]!r} is not one of {allowed}, set to null")
+            rec[k] = None
+    nums = re.findall(r"\d+", rec["payment_terms"] or "")   # payment terms are numbers: each must be in the source
+    if nums and not all(re.search(rf"(?<!\d){n}(?!\d)", text) for n in nums):
+        conflicts.append(f"payment_terms: {rec['payment_terms']!r} has a number that is not in the source, dropped")
+        rec["payment_terms"] = None
     missing = [k for k in REQUIRED if rec[k] is None]
     out = {"source_id": source_id, "source_type": source_type, "record": rec, "missing_required_fields": missing,
            "conflicts": conflicts, "follow_up_questions": [{"field": k, "question": QUESTIONS[k]} for k in missing]}

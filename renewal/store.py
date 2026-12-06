@@ -66,5 +66,8 @@ def outbox_put(c, port, m, status, as_of) -> bool:
     cur = c.execute("INSERT OR IGNORE INTO renewal_outbox (dedupe_key, run_id, port, channel, kind, recipient, subject, body, "
                     "delivery_status, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
                     (m.dedupe_key, m.run_id, port, m.channel, m.kind, m.recipient, m.subject, m.body, status, as_of))
+    if cur.rowcount == 0 and status == "sent":   # a retry that is now confirmed settles an earlier uncertain delivery
+        cur = c.execute("UPDATE renewal_outbox SET delivery_status = 'sent' WHERE dedupe_key = ? AND delivery_status = 'uncertain'",
+                        (m.dedupe_key,))
     c.commit()
     return cur.rowcount == 1

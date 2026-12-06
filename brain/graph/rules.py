@@ -12,7 +12,7 @@ DOC_WORDS = re.compile(r"polic|rule|threshold|handbook|document|memo|article|eli
                        r"letter|addendum|agreement|summary|statement of work|profile|\boffer\b|\bform\b", re.I)
 _RECALL = re.compile(r"\b(remind\w*|recap\w*|summar(?:y|ise|ize)\w*|what did i|who was|drop it)\b", re.I)
 _FREEZE = re.compile(r"\bfreeze\b", re.I)
-_DEVICE = re.compile(r"\b(laptop|monitor|headset|dock|keyboard)s?\b", re.I)
+DEVICE = re.compile(r"\b(laptop|monitor|headset|dock|keyboard)s?\b", re.I)
 _PERIPHERAL = re.compile(r"\b(monitor|headset|dock|keyboard)s?\b", re.I)
 _READY = re.compile(r"\b(ready|available|in stock|on hand)\b", re.I)
 _SEAT = re.compile(r"\bseats?\b", re.I)
@@ -53,13 +53,13 @@ def _equipment_intent(plan):
 
 
 def _inventory(plan, msg, top, state, ack):
-    if _equipment_intent(plan) and _DEVICE.search(top) and _READY.search(top):
+    if _equipment_intent(plan) and DEVICE.search(top) and _READY.search(top):
         plan.requires_tools = True
         return True
 
 
 def _equipment_policy(plan, msg, top, state, ack):
-    if _equipment_intent(plan) and not (_DEVICE.search(top) and _READY.search(top)) and (peripheral := _PERIPHERAL.search(top)):
+    if _equipment_intent(plan) and not (DEVICE.search(top) and _READY.search(top)) and (peripheral := _PERIPHERAL.search(top)):
         plan.requires_tools = True
         plan.search_query = f"{peripheral.group(1).lower()} equipment eligibility policy"
         return True

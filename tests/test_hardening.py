@@ -171,7 +171,7 @@ def test_the_answer_rule_tells_the_model_to_summarise_pasted_text_not_refuse():
 
 def test_a_short_follow_up_names_its_own_system_not_the_one_in_the_facts():
     from types import SimpleNamespace as NS
-    from brain.graph.graph import _system_name
+    from brain.graph.forced import system_name as _system_name
     plan = NS(system_name="")
     facts = ["subscription_review: system_name=Webex, seat_limit=40"]
     assert _system_name(plan, {"message": "And Figma.", "facts": facts}) == "Figma"

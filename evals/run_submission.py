@@ -209,7 +209,7 @@ def verify(rows) -> list[str]:
 RENEWAL_CASES = ("webex_renewal_approved", "webex_renewal_conditional", "webex_renewal_ambiguous")
 
 
-def renewal_run(dry: bool, environment: str) -> list[dict]:
+def renewal_run(dry: bool, environment: str, live_db: bool = False) -> list[dict]:
     if dry:
         os.environ["LANGFUSE_TRACING_ENABLED"] = "false"
     else:
@@ -221,12 +221,24 @@ def renewal_run(dry: bool, environment: str) -> list[dict]:
     if dry:
         llm.set_backend(renewal_dry.Honest())
     rows = []
+    cases = RENEWAL_CASES
+    if live_db:
+        # live: each case starts from a freshly seeded state/brain.db; the approved case runs last so the real record ends at 50 seats
+        from brain import config
+        from server import db
+        cases = RENEWAL_CASES[::-1]
+        db.reset_db(config.DB_PATH)
+        print("seat limit before:", db.rows("SELECT seat_limit FROM software_subscriptions WHERE subscription_id = 'SUB001'", path=config.DB_PATH)[0]["seat_limit"])
     try:
-        for fx in RENEWAL_CASES:
-            row = driver.run_case(Path(tempfile.mkdtemp()) / "renewal.db", fx, environment)
+        for fx in cases:
+            if live_db:
+                db.reset_db(config.DB_PATH)
+            row = driver.run_case(config.DB_PATH if live_db else Path(tempfile.mkdtemp()) / "renewal.db", fx, environment)
             row["trace_id"] = row["trace_id"] or f"dry-{fx}"
             rows.append(row)
             print(f"{fx} {row['status']:11} {row['stage']:20} {row['verdict']:7} trace={row['trace_id'][:8]}")
+        if live_db:
+            print("seat limit after:", db.rows("SELECT seat_limit FROM software_subscriptions WHERE subscription_id = 'SUB001'", path=config.DB_PATH)[0]["seat_limit"])
     finally:
         if dry:
             llm.set_backend(None)
@@ -244,6 +256,7 @@ def main():
     ap.add_argument("--optional", action="store_true", help="also run the optional Vendor workflow (3 more traces: 30). The required 27 are unchanged")
     ap.add_argument("--no-verify", action="store_true")
     ap.add_argument("--items", nargs="*", help="only these item ids (a partial run: never counted as the 27, never written to SUBMISSION.md)")
+    ap.add_argument("--live-db", action="store_true", help="with --renewal: run on state/brain.db (reseeded per case) instead of a temp copy, so Webex sees the new seat limit afterwards")
     ap.add_argument("--renewal", action="store_true", help="run the optional Renewal cases instead of the required 27 "
                     "(results go to evals/results/renewal-*.json; the required path is untouched)")
     a = ap.parse_args()
@@ -251,7 +264,7 @@ def main():
         env = "submission" if a.submit else "rehearsal"
         out = ROOT / "evals" / "results" / f"renewal-{'dry' if a.dry_run else env}.json"
         out.parent.mkdir(exist_ok=True)
-        rows = renewal_run(a.dry_run, env)
+        rows = renewal_run(a.dry_run, env, a.live_db)
         out.write_text(json.dumps(rows, indent=1))
         print(f"{len(rows)} renewal traces -> {out.name} (not scored by score_traces: it reads agent turns)")
         return
