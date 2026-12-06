@@ -12,7 +12,7 @@ and it is how every trace gets found.
 | **Repository URL**  | https://github.com/ShwartzAdam/company-brain |
 | **Access**          | public |
 | **Explainer page**  | https://shwartzadam.github.io/company-brain/ (links back to the code) |
-| **Commit reviewed** | `3ad19d8415a4e6e1f68ef416a3c7e2c9880c0565` (the 27 required traces and the 3 Vendor traces ran here; M-S-02 was run a second time on the same commit because the first draw of its turn 1 missed two golden facts, and the second draw's traces are the ones listed; the 3 Renewal traces ran on `b72ccabb0e061506a79986cabcf64f0371843ad9`, and `renewal/` has not changed since) |
+| **Commit reviewed** | `cec8266ef94664fb0372574c9d075599c6a4a038` for the 5 M-S-02 traces (rerun after the re-ask fix that keeps dates and numbers); `3ad19d8415a4e6e1f68ef416a3c7e2c9880c0565` for the other 22 required traces and the 3 Vendor traces; `b72ccabb0e061506a79986cabcf64f0371843ad9` for the 3 Renewal traces (`renewal/` unchanged since) |
 
 ## 2. Langfuse
 
@@ -75,11 +75,11 @@ blank if you did not run it.
 | `M-S-01` | 10 | 44bcc6d991caae195a74650514ae480c |
 | `M-S-01` | 11 | c7c8a7042382d016040425fdedda7bf0 |
 | `M-S-01` | 12 | b3620d8879a07307dd7625e213a88de0 |
-| `M-S-02` | 1 | 4a89a982b20ec110c79de389157e2743 |
-| `M-S-02` | 2 | faa8476d2bfafc8140cbba58b158bca8 |
-| `M-S-02` | 3 | cc3cb7632af0ceb71581c87a560b330e |
-| `M-S-02` | 4 | 09a4f446fde4184386df52cfa94a482a |
-| `M-S-02` | 5 | fdfd99c71f75e3f063357138f3a1a661 |
+| `M-S-02` | 1 | 50f706b9c6dd8c3922217c7f2de78daf |
+| `M-S-02` | 2 | 5799c7290e9e499f829f3579ca10c9b1 |
+| `M-S-02` | 3 | 05f73017206776d1db0d5da0207453c9 |
+| `M-S-02` | 4 | 46626f15df1ba4a065c90f88c3e8d1e4 |
+| `M-S-02` | 5 | d76839b990bc7ebdd23767fe29366eb5 |
 
 ### Webex - IT operations
 
