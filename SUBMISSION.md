@@ -21,7 +21,7 @@ and it is how every trace gets found.
 | **Host region**    | EU (`cloud.langfuse.com`) |
 | **Project name**   | company-brain |
 | **Instructor role**| Member *(required — traces are read through the API)* |
-| **Invitation accepted** | `<yes/no>` <!-- TODO user: issue #9, needs instructor email + GitHub username --> |
+| **Invitation accepted** | no, not yet: invitation sent 2026-12-06 with the Member role, awaiting acceptance |
 
 ## 3. Scope completed
 
