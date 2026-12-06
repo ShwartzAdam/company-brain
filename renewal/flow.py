@@ -1,9 +1,10 @@
 import json
+import os
 import re
 from datetime import date
 from pathlib import Path
 
-from langfuse import observe
+from langfuse import get_client, observe
 
 from brain import config
 
@@ -11,6 +12,16 @@ from renewal import reply as rp
 from renewal import scan, store
 from renewal.ports import Message
 from server import tools
+
+CHANNELS = ("slack", "email", "whatsapp")
+
+
+def channel() -> str:   # the approver's configured channel; RENEWAL_CHANNEL, default slack
+    c = os.environ.get("RENEWAL_CHANNEL", "slack")
+    if c not in CHANNELS:
+        raise ValueError(f"RENEWAL_CHANNEL must be one of {CHANNELS}, got {c!r}")
+    return c
+
 
 RESOLVED = ("approved", "cleared", "closed")
 REQUESTS = "access_requests WHERE system_id = ? AND status = 'blocked' ORDER BY request_id"
@@ -48,7 +59,7 @@ def _decision_request(run, case, inc=None) -> Message:
            f"{'above it, so Finance approval is required' if inc > limit else 'below it, so the threshold alone does not route this to Finance'}"
            ". An open Finance approval and a required security review still need clearing.\n") if inc is not None else ""
     return Message(
-        f"decision-request:{run['run_id']}", run["run_id"], "slack", "decision_request", run["approver_id"],
+        f"decision-request:{run['run_id']}", run["run_id"], channel(), "decision_request", run["approver_id"],
         f"Decision needed: {case['system']} renewal ({run['contract_id']})",
         f"Recommendation: {run['recommendation']}. {run['rationale']} Uncertainty: {case['uncertainty']}.\n"
         f"{fin}Scope to approve: action {s['action']}, {s['seat_limit']} seats, price ceiling USD {s['max_annual_cost_usd']}, "
@@ -69,9 +80,9 @@ def run_schedule(db_path, as_of: str, notifier, provider) -> dict:
             if k["recommendation"] == "expand":
                 rid = _run_id(k, as_of)
                 c.execute("INSERT OR IGNORE INTO renewal_runs (run_id, contract_id, stage, status, recommendation, rationale, "
-                          "proposed_scope, approver_id, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                          "proposed_scope, approver_id, created_at, updated_at, trace_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                           (rid, k["contract_id"], "awaiting_internal", "pending", k["recommendation"], k["reason"],
-                           store.jl(k["scope"]), k["approver_id"], as_of, as_of))
+                           store.jl(k["scope"]), k["approver_id"], as_of, as_of, get_client().get_current_trace_id() or ""))
                 rid = store.one(c, "SELECT run_id FROM renewal_runs WHERE contract_id = ?", (k["contract_id"],))["run_id"]
             c.execute("INSERT OR REPLACE INTO renewal_cases VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                       (store.day(as_of), k["contract_id"], k["owner"], k["urgency"], k["notice_deadline"], k["window_opens"],
@@ -86,6 +97,7 @@ def run_schedule(db_path, as_of: str, notifier, provider) -> dict:
         ids = [r["run_id"] for r in c.execute("SELECT run_id FROM renewal_runs ORDER BY run_id").fetchall()]
         for rid in ids:
             _advance(c, _run(c, rid), as_of, notifier, provider)
+            _retry_uncertain(c, _run(c, rid), as_of, provider)
             _apply_if_due(c, db_path, _run(c, rid), as_of, notifier)
         return {"as_of": store.day(as_of), "cases": cases, "runs": ids}
     finally:
@@ -152,6 +164,17 @@ def _advance(c, run, as_of, notifier, provider) -> None:
     status = provider.send(compose_email(c, run, json.loads(d["approved_scope"])), as_of)
     _set(c, run["run_id"], as_of, stage="awaiting_provider_reply", status="pending",
          detail="provider email delivery uncertain: not confirmed sent" if status == "uncertain" else "waiting for the provider reply")
+
+
+def _retry_uncertain(c, run, as_of, provider) -> None:
+    """An unconfirmed supplier email is re-sent on the next schedule; it becomes 'sent' only when a retry is confirmed."""
+    if run["stage"] != "awaiting_provider_reply":
+        return
+    row = store.one(c, "SELECT delivery_status FROM renewal_outbox WHERE dedupe_key = ?", (f"provider-email:{run['run_id']}",))
+    if row and row["delivery_status"] == "uncertain":
+        d = store.one(c, "SELECT approved_scope FROM renewal_decisions WHERE run_id = ?", (run["run_id"],))
+        if provider.send(compose_email(c, run, json.loads(d["approved_scope"])), as_of) == "sent":
+            _set(c, run["run_id"], as_of, detail="waiting for the provider reply")
 
 
 def _event_effect(c, db_path, run, ev, as_of):
@@ -222,7 +245,7 @@ def handle_event(db_path, event: dict, as_of: str, notifier, provider) -> dict:
 
 def _human(c, run, as_of, notifier, key, reason, owner_id):
     _set(c, run["run_id"], as_of, status="needs_human", detail=f"{reason}. Next: {owner_id}")
-    notifier.send(Message(f"human:{key}", run["run_id"], "slack", "needs_human", owner_id,
+    notifier.send(Message(f"human:{key}", run["run_id"], channel(), "needs_human", owner_id,
                           f"Renewal {run['run_id']} needs a human", f"Reason: {reason}. Nothing was changed."), as_of)
 
 

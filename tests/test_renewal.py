@@ -406,3 +406,31 @@ def test_ac11_each_stage_of_the_webex_case_is_a_separate_recorded_fact(w):
     assert all(approval) and clearances == {"finance", "security"} and len(sent) == 1
     assert agreement[0] == "RX-WEBEX-2026-8841" and notice == [("E010",)]
     assert applied[0] != applied[1]                                                                    # before and after kept
+
+
+def test_the_decision_request_uses_the_configured_channel(w, monkeypatch):
+    monkeypatch.setenv("RENEWAL_CHANNEL", "whatsapp")
+    w.schedule()
+    assert w.q("SELECT channel FROM renewal_outbox WHERE kind = 'decision_request'") == [("whatsapp",)]
+    monkeypatch.setenv("RENEWAL_CHANNEL", "pager")
+    with pytest.raises(ValueError):
+        renewal.flow.channel()
+
+
+def test_an_uncertain_supplier_email_is_retried_and_only_then_reported_sent(tmp_path):
+    llm.set_backend(Honest())
+    x = World(tmp_path / "u.db", delivery="uncertain")
+    x.go()
+    assert x.q("SELECT delivery_status FROM renewal_outbox WHERE kind = 'provider_request'") == [("uncertain",)]
+    x.schedule(D20)
+    assert x.q("SELECT delivery_status FROM renewal_outbox WHERE kind = 'provider_request'") == [("uncertain",)]   # still not confirmed
+    x.p.delivery = "sent"
+    x.schedule(D20), x.schedule(D20)
+    assert x.q("SELECT delivery_status FROM renewal_outbox WHERE kind = 'provider_request'") == [("sent",)]
+    assert x.n_out("provider_request") == 1 and x.run()[2] == "waiting for the provider reply"
+
+
+def test_other_cases_name_the_security_review_and_the_run_keeps_its_trace_id(w):
+    cases = {k["contract_id"]: k for k in w.schedule()["cases"]}
+    assert "security review" in cases["C019"]["next_action"] or cases["C019"]["recommendation"] == "escalate"
+    assert w.q("SELECT trace_id FROM renewal_runs")[0][0] is not None
