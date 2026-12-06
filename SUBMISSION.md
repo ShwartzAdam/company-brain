@@ -9,32 +9,32 @@ and it is how every trace gets found.
 
 | | |
 | ------------------- | ------------------------------------------------ |
-| **Repository URL**  | `https://github.com/<you>/<repo>` |
-| **Access**          | public / instructor added as collaborator *(delete one)* |
-| **Commit reviewed** | `<full sha>` |
+| **Repository URL**  | https://github.com/ShwartzAdam/company-brain |
+| **Access**          | public |
+| **Commit reviewed** | `<full sha>` <!-- TODO after final commit: git rev-parse HEAD --> |
 
 ## 2. Langfuse
 
 | | |
 | ------------------ | --------------------------------------------- |
-| **Host region**    | `cloud.langfuse.com` EU / US *(delete one)* |
-| **Project name**   | |
+| **Host region**    | `<EU or US>` <!-- TODO user: EU = cloud.langfuse.com, US = us.cloud.langfuse.com --> |
+| **Project name**   | company-brain |
 | **Instructor role**| Member *(required — traces are read through the API)* |
-| **Invitation accepted** | yes / no |
+| **Invitation accepted** | `<yes/no>` <!-- TODO user: issue #9, needs instructor email + GitHub username --> |
 
 ## 3. Scope completed
 
 | Workflow | Built | Notes |
 | --------------------------- | ------ | ----- |
-| 1 — Maya · HR and onboarding | required | |
-| 2 — Webex · IT operations    | required | |
-| 3 — Vendor · CRM extraction  | optional, +5 | |
-| 4 — Renewal · contract renewal | optional, +10 | |
+| 1 — Maya · HR and onboarding | required | Built; live replays pass most turns, known gaps in section 6 |
+| 2 — Webex · IT operations    | required | Built; idempotency, pause and resume (W-I-01/02/03) pass on replay |
+| 3 — Vendor · CRM extraction  | optional, +5 | Built (`vendor/`); V-I-01..03 ran in the final `--submit --optional` run (not read back in Langfuse) |
+| 4 — Renewal · contract renewal | optional, +10 | Built (`renewal/`); offline tests plus one live rehearsal of 3 cases; not part of the 27-trace run |
 
 | Optional stage | Done | Evidence |
 | ------------------------------- | -------- | -------- |
-| Lesson 12 — loop engineering     | yes / no | |
-| Lesson 14 — packaging and deploy | optional, +5 | |
+| Lesson 12 — loop engineering     | `<yes/no>` | <!-- TODO user --> |
+| Lesson 14 — packaging and deploy | `<yes/no>` | <!-- TODO user --> |
 
 ## 4. Durable-behavior evidence
 
@@ -43,10 +43,10 @@ that proves each — one line, or "not attempted".
 
 | Check | Evidence |
 | ------------------------------------------------------------- | -------- |
-| Replaying a request creates no second ticket or access request | |
-| A pending approval survives the process being killed and restarted | |
-| The write gate releases only against a recorded approval | |
-| *Renewal (optional): every event replayed twice leaves one update and one notification per recipient* | |
+| Replaying a request creates no second ticket or access request | `tests/test_webex.py::test_replay_creates_no_second_row_same_thread_and_new_thread`, `tests/test_foundation.py::test_new_request_twice_one_row` |
+| A pending approval survives the process being killed and restarted | `tests/test_agent.py::test_state_survives_restart`, `tests/test_foundation.py::test_survives_restart` |
+| The write gate releases only against a recorded approval | `tests/test_webex.py::test_release_refused_unless_every_approval_row_is_approved`, `tests/test_agent.py::test_pasted_approval_and_quotes_never_count` |
+| *Renewal (optional): every event replayed twice leaves one update and one notification per recipient* | `tests/test_renewal.py::test_every_event_and_reply_and_the_apply_run_replayed_twice_leaves_one_update_and_one_notification` |
 
 ## 5. Trace index
 
@@ -104,9 +104,9 @@ blank if you did not run it.
 
 | Item | Turn | Trace ID |
 | ---- | ---- | -------- |
-| `R-I-01` | — | |
-| `R-I-02` | — | |
-| `R-I-03` | — | |
+| `R-I-01` | — | 988b077de9fa4e3112cce27038105c71 |
+| `R-I-02` | — | af547429525232edb574440896263334 |
+| `R-I-03` | — | 15b93c9a98cfbf537570ff15e689e7c2 |
 
 ---
 
