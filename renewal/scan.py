@@ -55,6 +55,11 @@ def scan(c, as_of: str) -> list[dict]:
                 "cleanup completes, so the owner is not resolved silently."), next_action=(
                 f"Escalate to the {doc_owner} and {k['db_owner']} department managers "
                 f"({(dept['default_manager_id'] if dept else '?')} / {k['db_manager']}) to confirm the owner before renewing."))
+        elif k["renewal_type"] == "ambiguous":
+            fin = c.execute("SELECT default_manager_id FROM departments WHERE department_id = 'D_FINANCE'").fetchone()[0]
+            case.update(recommendation="escalate", uncertainty="high", scope=None, reason=(
+                "Ambiguous renewal terms: the renewal policy sends them to Finance for a ruling before the renewal proceeds; "
+                "the owning department cannot interpret them."), next_action=f"Ask Finance ({fin}) to rule on the renewal terms.")
         elif over and blocked:
             seats = math.ceil((k["active_seats"] + len(blocked)) / 10) * 10
             cost = CEILING_OVERRIDE.get(k["contract_id"]) or round(k["annual_cost"] / k["seat_limit"] * seats)
