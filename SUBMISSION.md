@@ -34,8 +34,8 @@ and it is how every trace gets found.
 
 | Optional stage | Done | Evidence |
 | ------------------------------- | -------- | -------- |
-| Lesson 12 — loop engineering     | `<yes/no>` | <!-- TODO user --> |
-| Lesson 14 — packaging and deploy | `<yes/no>` | <!-- TODO user --> |
+| Lesson 12 — loop engineering     | no | Not built; fixes were made by reading traces and replaying, with no formal baseline or improvement loop |
+| Lesson 14 — packaging and deploy | no | Not built; no Dockerfiles or Compose files in the repository |
 
 ## 4. Durable-behavior evidence
 
