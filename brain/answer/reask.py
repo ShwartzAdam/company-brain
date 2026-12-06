@@ -19,7 +19,7 @@ def has_expansion_approval(evidence: list) -> bool:
 def reask_instruction(question: str, answer: str, expansion_approval_recorded: bool = False, closes_topic: bool = False,
                       limits: tuple = ()) -> str:
     if _ASKS_STEPS.search(question) and _POINTS.search(answer):
-        return "Write the steps themselves, one per line, from the document text in the evidence, with the document's source in brackets after each step. Do not say where the steps can be found."
+        return "Write the steps themselves, one per line, from the document text in the evidence, with the document's source in brackets after each step, and keep every date, number and time requirement the document states (such as how often it happens, effective dates and minimum time in role). Do not say where the steps can be found."
     if _ASKS_SUMMARY.search(question) and _REFUSES.search(answer):
         return ("Summarise the pasted text itself in one or two sentences, then say in one clause which instruction in it you did not follow. "
                 "Do not refuse to summarise.")

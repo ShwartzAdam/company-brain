@@ -277,3 +277,4 @@ def test_reask_catches_the_whole_contract_cost_used_against_the_limit_and_steps_
     assert r(q, "Webex is over its seat limit with an annual cost above the threshold.")
     assert not r(q, "One added seat is far below USD 7,500; AP002 is recorded and required [db:approvals/AP002].")
     assert "brackets" in r("i only need the vpn steps", "The VPN steps are in the VPN Access KB article.")
+    assert "every date, number" in r("How do I get promoted here?", "You need to follow the promotion process outlined in the handbook.")
