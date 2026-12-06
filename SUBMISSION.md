@@ -18,7 +18,7 @@ and it is how every trace gets found.
 
 | | |
 | ------------------ | --------------------------------------------- |
-| **Host region**    | `<EU or US>` <!-- TODO user: EU = cloud.langfuse.com, US = us.cloud.langfuse.com --> |
+| **Host region**    | EU (`cloud.langfuse.com`) |
 | **Project name**   | company-brain |
 | **Instructor role**| Member *(required — traces are read through the API)* |
 | **Invitation accepted** | `<yes/no>` <!-- TODO user: issue #9, needs instructor email + GitHub username --> |
