@@ -89,6 +89,7 @@ def test_rachel_is_blocked_reuses_t001_ar001_and_pauses(scripted, hits, tmp_path
     assert "42 active seats against a seat limit of 40" in r.answer and "AR001" in r.answer
     assert "granted" not in r.answer.lower().replace("nothing has been granted", "")
     assert d.observed_facts and d.actions_taken and d.recommended_next_steps
+    assert any("is eligible for Webex by department" in f.text for f in d.observed_facts)
 
 
 def test_targeted_it_kb_search_runs(scripted, hits, tmp_path):
@@ -269,3 +270,13 @@ def test_consent_given_for_one_draft_does_not_cover_another():
 def test_create_ticket_needs_consent_like_every_write():
     with pytest.raises(PermissionError):
         tools.create_ticket("E010", "E010", "Access", "Webex license", "s", "d", "Webex", "c1", AS_OF, "nope")
+
+
+def test_seat_status_lists_the_callers_reports_with_entitlement_by_role():
+    rows = tools.seat_assignment_status("Webex", "E018")
+    by = {r["employee_id"]: r for r in rows if "entitled_by_role" in r}
+    assert by["E010"]["entitled_by_role"] and by["E001"]["entitled_by_role"] and by["E003"]["entitled_by_role"] is False
+    assert "not a seat assignment" in by["E010"]["note"] and by["E003"]["source"] == "db:employees/E003"
+    summary = [r for r in rows if "summary" in r][0]["summary"]
+    assert "not entitled to Webex by role: Noam Sharon" in summary and "Maya Cohen" in summary
+    assert not any("entitled_by_role" in r for r in tools.seat_assignment_status("Webex"))

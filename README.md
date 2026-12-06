@@ -37,7 +37,7 @@ State on 2026-12-06 (`main`). Nothing below is claimed unless it exists in this 
 | Final submission run | `python evals/run_submission.py --submit --optional --fill SUBMISSION.md` on `20688b3`: all 27 required traces followable, plus 3 Vendor traces. Every turn ended `completed` except M-S-01 t10, W-I-03 and W-S-01 t4, which end `pending` by design (a recorded handoff or approvals waiting; nothing filed or granted). Trace ids are in `SUBMISSION.md`. |
 | Optional workflows | Vendor (`vendor/`) and Renewal (`renewal/`) are built. The three Vendor sources and the three required Renewal cases (approved, conditional, ambiguous) were run live on `19f78f3` and their traces read back in Langfuse. |
 | Not built | Lesson 12 (loop engineering) and Lesson 14 (packaging and deployment): no improvement loop, no container or Compose definition. Lesson 13 is not part of this project. |
-| Offline tests | 473 passed (`pytest`, re-run 2026-12-06). No test can call Bedrock (`tests/conftest.py`). |
+| Offline tests | 480 passed (`pytest`, re-run 2026-12-06). No test can call Bedrock (`tests/conftest.py`). |
 | Live replays | 3-run batch4: 157 of 165 turn-runs on S1 to S10 and the Webex cases. batch6 (one run per turn, commit `c0782c1`): 53 of 55. Webex cases, 3 runs, 2026-12-06: 71 of 72 (result file not committed). Result files are in `evals/results/`. |
 | Judges | `evals/calibrate_judges.py` separated the hand-written good and bad cases in 3 of 3 runs (10 cases). They are diagnostics, not part of any pass. |
 | Not run | A 3-run replay of the golden sessions on the final commit. |

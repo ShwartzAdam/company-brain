@@ -102,6 +102,8 @@ CASES = {
     "first_turn_then_freeze": (P("subscription_review"), FREEZE_MSG, {}, (True, "subscription_review", FREEZE_LOOKUP, ["requires_tools_forced_first_turn", "freeze_memo_lookup_forced"], "")),
     # document question answered from memory
     "doc_question_fires": (P("onboarding_status"), OFFER_Q, WARM, (True, "onboarding_status", DOC_LOOKUP, ["document_question_needs_search"], "")),
+    "it_howto_fires": (P("policy_question"), "How do I reset MFA after replacing my phone?", WARM, (True, "policy_question", [], ["it_howto_kb_forced"], "")),
+    "remote_equipment_fires": (P("onboarding_status"), "What remote work equipment does she get?", WARM, (True, "onboarding_status", [], ["remote_equipment_memo_forced"], "")),
     "doc_question_fires_keeps_lookups": (P("policy_question", lookups_needed=["a"]), "What does the equipment policy say?", WARM, (True, "policy_question", ["a", "what the document the user asked about says"], ["document_question_needs_search"], "")),
     "doc_question_offer_letter_already_stored": (P("onboarding_status"), OFFER_Q, {**WARM, "facts": [FACTS[0], OFFER_FACT]}, (False, "onboarding_status", [], [], "")),
     "doc_question_other_doc_stored_still_fires": (P("onboarding_status"), OFFER_Q, {**WARM, "facts": [FACTS[0], BYOD_FACT]}, (True, "onboarding_status", DOC_LOOKUP, ["document_question_needs_search"], "")),
@@ -152,7 +154,8 @@ from brain.graph.rules import RULES  # noqa: E402
 FIRES = {"requires_tools_forced_first_turn": "first_turn_forced", "requires_tools_forced_live_question": "live_question_ticket",
          "go_ahead_needs_no_lookup": "go_ahead_clears_lookups", "seat_question_is_subscription_review": "seat_from_ticket_status",
          "inventory_lookup_forced": "inventory_forced_onboarding", "equipment_policy_lookup_forced": "equipment_policy_peripheral",
-         "freeze_memo_lookup_forced": "freeze_forced", "document_question_needs_search": "doc_question_fires"}
+         "freeze_memo_lookup_forced": "freeze_forced", "document_question_needs_search": "doc_question_fires",
+         "it_howto_kb_forced": "it_howto_fires", "remote_equipment_memo_forced": "remote_equipment_fires"}
 
 
 def raw(planned):
@@ -183,3 +186,14 @@ def test_default_is_no_rule_off(monkeypatch):
     from brain import config
     monkeypatch.delenv("FORCED_OFF", raising=False)
     assert config.forced_off() == set()
+
+
+def test_an_it_how_to_question_and_a_remote_equipment_question_get_their_forced_searches():
+    _, _, _, fb, _ = run(P("policy_question"), "How do I reset MFA after replacing my phone?")
+    assert "it_howto_kb_forced" in fb
+    _, _, _, fb, _ = run(P("policy_question"), "What is the vacation policy?")
+    assert "it_howto_kb_forced" not in fb
+    tools_on, _, _, fb, _ = run(P("onboarding_status"), "Is Maya Cohen eligible for remote work equipment?")
+    assert "remote_equipment_memo_forced" in fb and tools_on
+    _, _, _, fb, _ = run(P("onboarding_status"), "What are Maya's open onboarding tasks?")
+    assert "remote_equipment_memo_forced" not in fb

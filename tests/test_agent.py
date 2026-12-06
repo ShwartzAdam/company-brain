@@ -792,7 +792,7 @@ def test_classify_sees_decisions_and_the_planned_query_drives_the_forced_search(
         {"source": "documents/policies/byod_policy.md", "text": "MFA", "section": "s", "audience": "all", "score": 1.0}])
     scripted(plan("policy_question", search_query="BYOD policy MFA device trust"), '{"done":true}', "MFA is needed [documents/policies/byod_policy.md].")
     turn("E004", "hey, quick one, how do I get VPN on my own phone?", "t-q1", tmp_path, "UG_HR")
-    assert seen == ["BYOD policy MFA device trust"]
+    assert seen[0] == "BYOD policy MFA device trust"
 
 
 def test_planner_rereads_only_a_capped_assistant_reply():
