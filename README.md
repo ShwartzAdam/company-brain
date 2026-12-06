@@ -41,7 +41,7 @@ State on 2026-12-06 (`main`). Nothing below is claimed unless it exists in this 
 | Live replays | 3-run batch4: 157 of 165 turn-runs on S1 to S10 and the Webex cases. batch6 (one run per turn, commit `c0782c1`): 53 of 55. Webex cases, 3 runs, 2026-12-06: 71 of 72 (result file not committed). Result files are in `evals/results/`. |
 | Judges | `evals/calibrate_judges.py` separated the hand-written good and bad cases in 3 of 3 runs (10 cases). They are diagnostics, not part of any pass. |
 | Not run | A 3-run replay of the golden sessions on the final commit. |
-| Fixed after the final run | M-S-02 t1 (promotion question): the re-ask guard used to turn a pointing answer into bullet steps and drop the six-month rule and the April 1 / October 1 dates. The instruction now says to keep every date, number and time requirement; in 3 of 3 live rehearsal runs both facts survived. The trace listed in `SUBMISSION.md` was drawn before this fix. |
+| Fixed | M-S-02 t1 (promotion question): the re-ask guard used to turn a pointing answer into bullet steps and drop the six-month rule and the April 1 / October 1 dates. The instruction now says to keep every date, number and time requirement; in 3 of 3 live rehearsal runs and in the rerun listed in `SUBMISSION.md` both facts survived. |
 | Open | Flaky turns in replay (S2 t2, S3 t5, S4 t7, S7 t1, S1 t4: answer wording, 1 or 2 of 3 runs); the answer guard and consent check are word lists; the UI has no login; retrieval ranking misses; evidence shortened on long-document turns. Details in [section 10](#10-known-gaps-and-limits). |
 | Owner actions | Langfuse Member access for the instructor (issue #9), the Langfuse region, and the Lesson 12 and 14 rows in `SUBMISSION.md` are the project owner's to fill. |
 
