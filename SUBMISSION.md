@@ -11,7 +11,7 @@ and it is how every trace gets found.
 | ------------------- | ------------------------------------------------ |
 | **Repository URL**  | https://github.com/ShwartzAdam/company-brain |
 | **Access**          | public |
-| **Commit reviewed** | `20688b3c5bd76c82e383f51b5eab1219e6cdfd8d` (the code that produced the traces; later commits change only this file) |
+| **Commit reviewed** | `20688b3c5bd76c82e383f51b5eab1219e6cdfd8d` (the 27 required traces and 3 Vendor traces were first run here; Vendor and Renewal were rerun on `19f78f3`, which changes only `renewal/` and its tests) |
 
 ## 2. Langfuse
 
@@ -28,7 +28,7 @@ and it is how every trace gets found.
 | --------------------------- | ------ | ----- |
 | 1 — Maya · HR and onboarding | required | Built; live replays pass most turns, known gaps in section 6 |
 | 2 — Webex · IT operations    | required | Built; idempotency, pause and resume (W-I-01/02/03) pass on replay |
-| 3 — Vendor · CRM extraction  | optional, +5 | Built (`vendor/`); V-I-01..03 ran in the final `--submit --optional` run (not read back in Langfuse) |
+| 3 — Vendor · CRM extraction  | optional, +5 | Built (`vendor/`); V-I-01..03 ran live on `19f78f3`, each trace read back in Langfuse (extraction span, no warnings) |
 | 4 — Renewal · contract renewal | optional, +10 | Built (`renewal/`); offline tests plus one live rehearsal of 3 cases; not part of the 27-trace run |
 
 | Optional stage | Done | Evidence |
@@ -96,17 +96,17 @@ blank if you did not run it.
 
 | Item | Turn | Trace ID |
 | ---- | ---- | -------- |
-| `V-I-01` | — | 105c43278f4b66df8c25532a491cb5be |
-| `V-I-02` | — | 7a325a6a1513b8fc557c03e3e027b530 |
-| `V-I-03` | — | 44a702156c9b1e46c74cf060ceb0067d |
+| `V-I-01` | — | 2039ff92a109939a12fc01d704687e1d |
+| `V-I-02` | — | 29b430b8a712850ce13fa3e2499f39eb |
+| `V-I-03` | — | 431eda778b1186423d45a9708c55c316 |
 
 ### Renewal - contract renewal  *(optional)*
 
 | Item | Turn | Trace ID |
 | ---- | ---- | -------- |
-| `R-I-01` | — | 988b077de9fa4e3112cce27038105c71 |
-| `R-I-02` | — | af547429525232edb574440896263334 |
-| `R-I-03` | — | 15b93c9a98cfbf537570ff15e689e7c2 |
+| `R-I-01` | — | b70b0986c61fc213708cfa93c6662dba |
+| `R-I-02` | — | 37de5a4feef4f202a07f848ad2bffb9a |
+| `R-I-03` | — | db8113f06799e333cc1964580a71440a |
 
 ---
 
