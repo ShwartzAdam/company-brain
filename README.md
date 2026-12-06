@@ -2,6 +2,10 @@
 
 Status (2026-12-05): Steps 1-5 are built, plus the signed caller identity with read/write scope and the approver flow (PR #52, branch `feat/mcp-signed-identity`). Offline: pytest 387 green; no test can call Bedrock (`tests/conftest.py`). Live replays are in `evals/results/` (batch1 to batch5 are the newest); the 3-run batch4 scored 157 of 165 turn-runs on S1 to S10 and the Webex cases, and batch6 (one run per turn on the final commit `c0782c1`) passed 53 of 55. **Not run:** a 3-run replay on the final commit, the final 27-trace rehearsal and `--submit`, and judge calibration on real answers. **Open:** a few turns stay flaky in replay (S2 t2, S3 t5, S4 t7, S7 t1, S1 t4: answer wording, 1 or 2 of 3 runs) and S1 t3 expects no lookup where the planner makes one; the answer guard and consent check are word lists; the UI has no login; the Langfuse price definition is not done (issue #22). Section-by-section pytest counts below are the counts when that section was written. Nothing below is claimed unless it exists in this repo.
 
+## Optional stages
+
+Lesson 12 (loop engineering) and Lesson 14 (packaging and deployment) were **not** built: there is no improvement loop and no container or Compose definition in this repository. Lesson 13 is not part of this project. Optional Workflows 3 (Vendor, `vendor/`) and 4 (Renewal, `renewal/`) are built; see their sections below.
+
 ## Stack
 - Python 3.12, venv, `requirements.txt`
 - Models: Amazon Bedrock, `us.amazon.nova-2-lite-v1:0`; embeddings Titan Text Embeddings V2
