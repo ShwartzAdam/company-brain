@@ -222,7 +222,7 @@ def test_the_top_passage_keeps_its_key_sentence_when_three_searches_share_the_bu
     from brain.graph import evidence
     key = "required systems (Okta, Slack, Notion, Salesforce, Webex, BambooHR, SupportDesk)"
     top = _passage(0, "This offer letter details her role and start date. " + "intro " * 45 + key + ", and equipment " + "x " * 150)
-    items = [{"tool": "search_documents", "args": {"query": q}, "result": [top, *[_passage(i, "filler " * 120) for i in range(1, 8)]]}
+    items = [{"tool": "search_documents", "args": {"query": q}, "result": [top, *[_passage(i, "filler " * 240) for i in range(1, 8)]]}
              for q in ("offer letter", "freeze memo", "onboarding policy")]
     text, cut = evidence.render_evidence(items)
     assert cut > 0 and "Okta, Slack, Notion, Salesforce" in text
