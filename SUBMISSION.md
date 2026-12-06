@@ -11,6 +11,7 @@ and it is how every trace gets found.
 | ------------------- | ------------------------------------------------ |
 | **Repository URL**  | https://github.com/ShwartzAdam/company-brain |
 | **Access**          | public |
+| **Explainer page**  | https://shwartzadam.github.io/company-brain/ (links back to the code) |
 | **Commit reviewed** | `20688b3c5bd76c82e383f51b5eab1219e6cdfd8d` (the 27 required traces and 3 Vendor traces were first run here; Vendor and Renewal were rerun on `19f78f3`, which changes only `renewal/` and its tests) |
 
 ## 2. Langfuse
