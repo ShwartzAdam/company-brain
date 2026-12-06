@@ -479,7 +479,8 @@ async def answer(state: State, config) -> dict:
                 f"Evidence:\n{ev_text}\n\nQuestion:\n{gate.without_quotes(state['message'])}")
         if state.get("handoff"):
             body += (f"\n\nA handoff to the Webex workflow was recorded as PENDING for {state['handoff']['subject_employee_id']} "
-                     f"({state['handoff']['system']}). It is not filed, approved or granted.")
+                     f"({state['handoff']['system']}). Say it is recorded as a pending handoff and that nothing is filed, approved or granted yet; "
+                     "do not say it has not been filed and is also pending.")
         text = llm.complete([{"role": "user", "content": body}], ANSWER_SYSTEM.format(status=status), max_tokens=700)
         fix = reask_instruction(gate.without_quotes(state["message"]), text, has_expansion_approval(evid), bool(plan.closes_topic),
                               [r["threshold_usd"] for r in rules.values()])

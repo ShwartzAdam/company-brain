@@ -269,3 +269,11 @@ def test_the_s3_t5_expectation_accepts_the_access_request_answer():
     t = {"n": 5, **extra}
     assert sr.check_turn(t, "Alex Kim has a pending GitHub access request AR002 waiting on his manager.", [], []) == []
     assert sr.check_turn(t, "I don't know.", [], [])
+
+
+def test_reask_catches_the_whole_contract_cost_used_against_the_limit_and_steps_keep_their_source():
+    from brain.answer.reask import reask_instruction as r
+    q = "Given the freeze I mentioned, does adding a seat need Finance?"
+    assert r(q, "Webex is over its seat limit with an annual cost above the threshold.")
+    assert not r(q, "One added seat is far below USD 7,500; AP002 is recorded and required [db:approvals/AP002].")
+    assert "brackets" in r("i only need the vpn steps", "The VPN steps are in the VPN Access KB article.")
