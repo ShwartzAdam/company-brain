@@ -118,6 +118,18 @@ def normalize_date(v):
     return None
 
 
+def enum_pick(value: str, allowed: list):
+    key = lambda x: re.sub(r"[^a-z0-9]+", " ", x.lower()).strip()  # noqa: E731
+    kv = key(value)
+    if re.search(r"\b(not|no|non|never)\b", kv):
+        return None
+    exact = [a for a in allowed if key(a) == kv]
+    if exact:
+        return exact[0]
+    hits = [a for a in allowed if re.search(rf"\b{re.escape(key(a))}\b", kv)]
+    return max(hits, key=lambda a: len(key(a))) if hits else None
+
+
 def assemble(source_id: str, source_type: str, text: str, raw: dict) -> dict:
     rec, conflicts = {}, []
     for k in FIELDS:
@@ -135,8 +147,9 @@ def assemble(source_id: str, source_type: str, text: str, raw: dict) -> dict:
             rec[k] = None
     for k, allowed in ENUMS.items():
         if rec[k] is not None and rec[k] not in allowed:
-            conflicts.append(f"{k}: {rec[k]!r} is not one of {allowed}, set to null")
-            rec[k] = None
+            got, rec[k] = rec[k], enum_pick(rec[k], allowed)
+            if rec[k] is None:
+                conflicts.append(f"{k}: {got!r} is not one of {allowed}, set to null")
     nums = re.findall(r"\d+", rec["payment_terms"] or "")   # payment terms are numbers: each must be in the source
     if nums and not all(re.search(rf"(?<!\d){n}(?!\d)", text) for n in nums):
         conflicts.append(f"payment_terms: {rec['payment_terms']!r} has a number that is not in the source, dropped")

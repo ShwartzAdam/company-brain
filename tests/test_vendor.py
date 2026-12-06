@@ -142,3 +142,12 @@ def test_optional_runner_path_gives_30_and_leaves_the_27(tmp_path):
     assert [x["item"] for x in v] == ["V-I-01", "V-I-02", "V-I-03"] and len(rs.load()) == 27
     rows = rs.run_vendor(v, dry=True)
     assert [r["missing"] for r in rows] == [0, 1, 2] and all(r["trace_id"] and r["status"] == "completed" for r in rows)
+
+
+def test_enum_values_written_as_phrases_are_normalised_not_dropped():
+    from vendor.extract import enum_pick
+    ra = ["automatic", "manual", "usage_based", "ambiguous"]
+    assert enum_pick("Manual renewal", ra) == "manual" and enum_pick("usage-based pricing", ra) == "usage_based"
+    assert enum_pick("N/A", ra) is None and enum_pick("not automatic", ra) is None
+    ds = ["Public", "Internal", "Confidential", "Restricted", "Highly Restricted"]
+    assert enum_pick("Highly restricted data", ds) == "Highly Restricted" and enum_pick("Secret", ds) is None

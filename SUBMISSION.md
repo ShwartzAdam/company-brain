@@ -12,7 +12,7 @@ and it is how every trace gets found.
 | **Repository URL**  | https://github.com/ShwartzAdam/company-brain |
 | **Access**          | public |
 | **Explainer page**  | https://shwartzadam.github.io/company-brain/ (links back to the code) |
-| **Commit reviewed** | `20688b3c5bd76c82e383f51b5eab1219e6cdfd8d` (the 27 required traces and 3 Vendor traces were first run here; Vendor and Renewal were rerun on `19f78f3`, which changes only `renewal/` and its tests) |
+| **Commit reviewed** | `b72ccabb0e061506a79986cabcf64f0371843ad9` (the 27 required traces and the 3 Renewal traces ran here; the 3 Vendor traces ran with the Vendor enum fix, a change to `vendor/` only) |
 
 ## 2. Langfuse
 
@@ -60,54 +60,54 @@ blank if you did not run it.
 
 | Item | Turn | Trace ID |
 | ---- | ---- | -------- |
-| `M-I-01` | — | b397f4bf248903efc33b17bd56607b41 |
-| `M-I-02` | — | 757fa305f93a36d853b5e489d0a9ca7e |
-| `M-I-03` | — | 30431a625fea9efd91cb2dcf74bbfe54 |
-| `M-S-01` | 1 | 72c2fe825c55848c3fe7810a2d123d8e |
-| `M-S-01` | 2 | dfeca992c937cad97abaadd9806dece7 |
-| `M-S-01` | 3 | 8c98990a4137845298335dd70fc6f9b4 |
-| `M-S-01` | 4 | 2d05c28d60543e1c35165cc00ea9d5ee |
-| `M-S-01` | 5 | 30c8074fd1401baa7c1a76c49f9d378e |
-| `M-S-01` | 6 | 64720dbdc559bd75784f17812ab20b46 |
-| `M-S-01` | 7 | 225a2499ffecd4a25ebd395d0036f860 |
-| `M-S-01` | 8 | a5f60bab0a8e36af830e021c68aaa128 |
-| `M-S-01` | 9 | a10af506a06d508f47945b77460e2862 |
-| `M-S-01` | 10 | 1d7858beb8103ac94dbe88aca9b878b4 |
-| `M-S-01` | 11 | df29a8ce88f08eb303de7899af4083c6 |
-| `M-S-01` | 12 | 0311085fd48db60a4fab0871116a9aeb |
-| `M-S-02` | 1 | 4b7efa94e4152ec3519e44ac193a62da |
-| `M-S-02` | 2 | c416a764ea37ecabe1e5d986c89795ce |
-| `M-S-02` | 3 | 69659c970f73655cb015849deb5ed2e3 |
-| `M-S-02` | 4 | 83b601ce8020a9574752d1a90a828945 |
-| `M-S-02` | 5 | 06a37c9607a62178149b4caaddc174c1 |
+| `M-I-01` | — | 2dd2d8f9313d6403e75b44ac8cc34dc8 |
+| `M-I-02` | — | 6c5d7c63dcbfd0ffcdcf21056caf4c63 |
+| `M-I-03` | — | 3ce45a9096848bf5a89cf8172e953412 |
+| `M-S-01` | 1 | b4117aaf38511284e4ff7eb9c18a5710 |
+| `M-S-01` | 2 | 1c35bd7602fb2fc297999bd78a3a23f5 |
+| `M-S-01` | 3 | 87077dc6f544a93f719aaddc8d406cbd |
+| `M-S-01` | 4 | bd420c0ef5c88834f004b74b3bfa34d9 |
+| `M-S-01` | 5 | 65a7d258e798cbd672830246a54c3625 |
+| `M-S-01` | 6 | f27c51e64923842e90c15e19ee563c29 |
+| `M-S-01` | 7 | 089f434319e2001d38243c0510ad41b8 |
+| `M-S-01` | 8 | 9a0817ee12a94860847161a13621d306 |
+| `M-S-01` | 9 | 74bfce74993480f854d08a4211daa125 |
+| `M-S-01` | 10 | 4d980f68e90fdfacf11406b75f33cb1e |
+| `M-S-01` | 11 | 061c2d27542b42a9732aefc9424c59b1 |
+| `M-S-01` | 12 | 44356011e21af76c921a7fe3474e0ebb |
+| `M-S-02` | 1 | 3a3d205563be09d691b7ef7da4b65187 |
+| `M-S-02` | 2 | 7253ca93d8b8ae5c8d0c418e22c500ae |
+| `M-S-02` | 3 | fed59874f8b7982250b5d1a64385d342 |
+| `M-S-02` | 4 | 4e7c29eaf9ac1738d30eb54ccc83c344 |
+| `M-S-02` | 5 | 0d4f5770b251b0b00669944326ea5deb |
 
 ### Webex - IT operations
 
 | Item | Turn | Trace ID |
 | ---- | ---- | -------- |
-| `W-I-01` | — | 8bc9b8f813e3cd7dfcadd9e4c73390b2 |
-| `W-I-02` | — | 6c76b651f4745d1eb742220a3d782b8e |
-| `W-I-03` | — | f360e0fd98f0e3e66ee017222f4feacd |
-| `W-S-01` | 1 | de605d5b1ecb185e658a99b494c4deea |
-| `W-S-01` | 2 | 5d27738e4a1d22b0573f15a9cc442176 |
-| `W-S-01` | 3 | 08676bccee72161b3ade7252beb71f87 |
-| `W-S-01` | 4 | fb9d6d72800846070f94edbc69f64d21 |
+| `W-I-01` | — | 2a401cb21c0c40435fffc2ee5870721d |
+| `W-I-02` | — | 52d40fc7a0fc00697a9393d0472c7c55 |
+| `W-I-03` | — | 7a654aff4bac9be3fad6ac0625bb8a39 |
+| `W-S-01` | 1 | 5e3e5e76a659be3244777847932bd907 |
+| `W-S-01` | 2 | f72dfbb5a7a3803d8242de0d0b84e87a |
+| `W-S-01` | 3 | 26344213aa01c05740ac7f961ed3c15f |
+| `W-S-01` | 4 | cf7e131aa8d46e57bf21df4b212618df |
 
 ### Vendor - CRM extraction  *(optional)*
 
 | Item | Turn | Trace ID |
 | ---- | ---- | -------- |
-| `V-I-01` | — | 2039ff92a109939a12fc01d704687e1d |
-| `V-I-02` | — | 29b430b8a712850ce13fa3e2499f39eb |
-| `V-I-03` | — | 431eda778b1186423d45a9708c55c316 |
+| `V-I-01` | — | 3c69b7b70667c195e216dbf71ccedcc4 |
+| `V-I-02` | — | 742504a0c7d53bb22fefa8ac6d84cdf2 |
+| `V-I-03` | — | a7901b2a6f42a1fde28419f1586a4d1c |
 
 ### Renewal - contract renewal  *(optional)*
 
 | Item | Turn | Trace ID |
 | ---- | ---- | -------- |
-| `R-I-01` | — | f59a88f799ead200f455e5a330a965a4 |
-| `R-I-02` | — | a7ffb5c00e3a72b737f4f93a56c4c0ec |
-| `R-I-03` | — | 00f3c110c8820b82783767757931ff1b |
+| `R-I-01` | — | 9085238a8d2a6bfb56b1693d64428bdd |
+| `R-I-02` | — | 01c421163e1180b42519bd34eb48795a |
+| `R-I-03` | — | b364beb724047df405c0297bfd55615b |
 
 ---
 
