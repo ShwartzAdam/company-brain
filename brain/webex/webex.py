@@ -4,6 +4,7 @@ from typing import Literal
 from langfuse import get_client
 from pydantic import BaseModel, Field, model_validator
 
+from brain.graph.scope import WRITE_TOOLS
 from brain.webex import gate
 from brain.webex.handoff import PendingAccessResult, WebexHandoff
 from brain.answer.status import _GRANT, STATUSES
@@ -50,7 +51,7 @@ class WebexWorkflow:
         self.box = box
 
     async def _read(self, tool, **args):
-        return [r for r in await self.box.call(tool, args) if isinstance(r, dict)]
+        return [r for r in await self.box.call(tool, args, scope="write" if tool in WRITE_TOOLS else "read") if isinstance(r, dict)]
 
     async def request_access(self, h: WebexHandoff) -> PendingAccessResult:
         ctx = self.box.ctx
@@ -120,7 +121,7 @@ async def release_pending(box, pending: dict) -> dict:
         if not aps or any(v != "approved" for v in status.values()):
             sp.update(output={"released": False, "approvals": status, "transition": "none: still waiting"})
             return {"released": False, "approvals": status}
-        out = (await box.call("release_access", {"request_id": pending["request_id"], "consent_id": pending["consent_id"]}))[0]
+        out = (await box.call("release_access", {"request_id": pending["request_id"], "consent_id": pending["consent_id"]}, scope="write"))[0]
         sp.update(output={"released": True, "approvals": status, "transition": "approved -> released to IT, no seat assigned",
                           "replayed": out.get("replayed", False)})
         return {"released": True, "approvals": status, "replayed": out.get("replayed", False), "request": out.get("entity_id")}

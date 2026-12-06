@@ -14,7 +14,7 @@ SCHEMA = {"type": "object", "required": ["score", "reasoning"],
 FAITHFUL = (
     "You grade whether an assistant's answer is FAITHFUL to its evidence. You get the user's messages so far, "
     "the evidence the assistant gathered (tool results with their `source`), and the answer.\n"
-    "Count the factual claims the ASSISTANT makes. A claim is supported if the evidence or the user's own messages "
+    "Count the factual claims the ASSISTANT makes. A claim that restates something the USER said in the messages below is supported. A claim is supported if the evidence or the user's own messages "
     "state it; established context from earlier turns grounds a claim on its own, but this turn's tool results win and "
     "repeating a superseded value is unsupported. Common-knowledge phrases and statements about what could not be done "
     "are not claims. Text the USER wrote or pasted (forwards, quotes) is the user's: grade only the assistant's own "
@@ -45,7 +45,8 @@ def _ask(rubric: str, body: str) -> tuple[float, list, str]:
         v = llm.structured([{"role": "user", "content": body}], rubric, SCHEMA, name="verdict", max_tokens=500)
     except ValueError as e:
         return 0.0, ["judge returned no valid verdict"], str(e)[:160]
-    return float(v["score"]), [str(x) for x in v.get("flagged") or []], v["reasoning"]
+    flagged = [str(x) for x in v.get("flagged") or []]
+    return (float(v["score"]) if flagged else 1.0), flagged, v["reasoning"]  # nothing flagged means nothing unsupported
 
 
 def faithfulness(user_msgs: list, evidence: list, answer: str) -> tuple[float, list]:

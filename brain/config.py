@@ -28,6 +28,10 @@ def ingest_variant() -> str:
     return os.getenv("INGEST_VARIANT", "b")
 
 
+def forced_off() -> set[str]:
+    return {n.strip() for n in os.getenv("FORCED_OFF", "").split(",") if n.strip()}
+
+
 SEARCH_K = 8
 MCP_HOST, MCP_PORT = "127.0.0.1", int(os.getenv("MCP_PORT", "9890"))
 MCP_URL = f"http://{MCP_HOST}:{MCP_PORT}/mcp"
@@ -39,5 +43,17 @@ BEDROCK_CONNECT_TIMEOUT_S = float(os.getenv("BEDROCK_CONNECT_TIMEOUT_S", "10"))
 BEDROCK_READ_TIMEOUT_S = float(os.getenv("BEDROCK_READ_TIMEOUT_S", "60"))
 BEDROCK_MAX_ATTEMPTS = int(os.getenv("BEDROCK_MAX_ATTEMPTS", "3"))
 
-# ponytail: one constant; read it from the memo or key it by as_of if the quarter changes.
-Q3_APPROVAL_THRESHOLD = 7500
+MEMO_PATH = DOCS_DIR / "internal_memos" / "saas_renewal_freeze_q3.md"
+
+
+def threshold_from_memo(path: Path = MEMO_PATH, default: int = 7500) -> int:
+    """The Q3 approval limit as the memo states it; the default only if the memo is missing or no rule parses."""
+    from brain.answer.rules import extract_rules
+    try:
+        found = extract_rules([{"result": [{"source": "saas_renewal_freeze_q3.md", "text": path.read_text(encoding="utf-8")}]}])
+    except OSError:
+        return default
+    return found[0]["threshold_usd"] if found else default
+
+
+Q3_APPROVAL_THRESHOLD = threshold_from_memo()

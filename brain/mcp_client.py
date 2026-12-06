@@ -7,7 +7,7 @@ from langfuse import get_client
 from mcp import ClientSession
 from mcp.client.streamable_http import streamablehttp_client
 
-from brain import config
+from brain import config, identity
 
 
 class Toolbox:
@@ -36,7 +36,7 @@ class Toolbox:
         auto = {"caller_id", "as_of", "conversation_id"}
         return [k for k in sch.get("required") or [] if k not in auto and (args or {}).get(k) in (None, "")]
 
-    async def call(self, name: str, args: dict):
+    async def call(self, name: str, args: dict, scope: str = "read"):
         args = {k: v for k, v in (args or {}).items() if v is not None}
         props = self.specs[name].inputSchema.get("properties") or {}
         if "caller_id" in props:
@@ -52,7 +52,8 @@ class Toolbox:
             meta |= {"trace_id": lf.get_current_trace_id(), "parent_span_id": lf.get_current_observation_id()}
             try:
                 res = await asyncio.wait_for(
-                    self.s.call_tool(name, args, meta={k: v for k, v in meta.items() if v},
+                    self.s.call_tool(name, args, meta={**{k: v for k, v in meta.items() if v},
+                                                       **(identity.meta(self.caller_id, scope) if identity.enabled() else {})},
                                      read_timeout_seconds=timedelta(seconds=config.TOOL_TIMEOUT_S + 5)),
                     config.TOOL_TIMEOUT_S)
                 if res.isError:

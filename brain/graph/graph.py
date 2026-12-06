@@ -11,28 +11,22 @@ from brain import llm
 from brain.answer import checklist
 
 from brain.webex import gate
-from brain.answer.claims import clean_citations, ground
+from brain.answer.reask import has_expansion_approval, plain_field_names, reask_instruction
+from brain.answer.claims import clean_citations, flag_uncited, ground
 from brain.graph.evidence import (ambiguous_first_name, upcoming_start_date, evidence_text, live_evidence, render_evidence,
                             row_facts, sources_of)
 from brain.webex.handoff import WebexHandoff, make_key
 from brain.graph.prompts import ANSWER_SYSTEM, GATHER_SYSTEM
 from brain.graph.plan import CLASSIFY_SYSTEM, PLAN_SCHEMA, Intent, TurnPlan, classify_prompt, parse_plan, render, window
-from brain.answer.rules import Rule, extract_rules
+from brain.answer.rules import Rule, extract_rules, unparsed_memo
+from brain.graph.rules import _DEVICE, DOC_WORDS as _DOC_WORDS, FREEZE_NOTE, apply_forced_rules
 from brain.graph.scope import LOADOUTS, WRITE_TOOLS, select_tools, widen_reads
 from brain.answer.status import answer_agrees, claims_done, final_status
 from brain.webex.webex import AccessDecision, release_pending
 
 MAX_STEPS = 6
 MAX_FACTS = 60
-FREEZE_NOTE = "note: the Q3 SaaS freeze memo was looked up for this conversation"
 _GENERIC_SUBJECT = re.compile(r"\b(user|caller|requester|requestor|myself|me|i|employee|hire|joiner|person|someone|unspecified|unknown|unnamed|n/a|none|tbd)\b|not provided|\[", re.I)
-_FREEZE = re.compile(r"\bfreeze\b", re.I)
-_DEVICE = re.compile(r"\b(laptop|monitor|headset|dock|keyboard)s?\b", re.I)
-_PERIPHERAL = re.compile(r"\b(monitor|headset|dock|keyboard)s?\b", re.I)
-_READY = re.compile(r"\b(ready|available|in stock|on hand)\b", re.I)
-_SEAT = re.compile(r"\bseats?\b", re.I)
-_MONEY = re.compile(r"\b(finance|approv\w*|cost\w*|budget)\b", re.I)
-_NOW = re.compile(r"\b(right now|currently|at the moment|as of now|yet|still|ready)\b|\bbefore the \d", re.I)
 
 
 def _date_forms(iso: str) -> list[str]:
@@ -70,15 +64,20 @@ class State(TypedDict, total=False):
 _ROW_FACT = re.compile(r"^(?:" + "|".join(get_args(Intent)) + r"): ")
 
 
-def _union(old, new, cap: int | None = MAX_FACTS):
+def _union(old, new, cap: int | None = MAX_FACTS, closed=(), current=None):
     out = list(dict.fromkeys([*(old or []), *(new or [])]))
     if not cap or len(out) <= cap:
         return out
-    drop = len(out) - cap
-    gone = [i for i, f in enumerate(out) if _ROW_FACT.match(f)][:drop]
-    gone += [i for i in range(len(out)) if i not in gone][:drop - len(gone)]
-    gone = set(gone)
-    return [f for i, f in enumerate(out) if i not in gone]
+
+    def tier(f):  # drop order at the cap: stale-topic rows, other rows, document passages, then the rest (oldest first)
+        if not _ROW_FACT.match(f):
+            return 3
+        topic = f.split(": ", 1)[0]
+        if "[documents/" in f.split(" ", 2)[1]:
+            return 2
+        return 0 if topic in closed or (current and topic != current) else 1
+    drop = sorted(range(len(out)), key=lambda i: (tier(out[i]), i))[:len(out) - cap]
+    return [f for i, f in enumerate(out) if i not in set(drop)]
 
 
 def _window(state):
@@ -108,39 +107,9 @@ async def classify(state: State, config) -> dict:
         plan = TurnPlan()
         fallbacks.append("classify_default_plan")
         get_client().update_current_span(level="WARNING", status_message=f"classify fell back to the default plan: {e}"[:300])
-    ack = plan.intent == "other" and not plan.requires_tools and bool(plan.relevant_constraints)
-    if (not plan.requires_tools and not plan.refuse and plan.intent != "ambiguous" and not ack
-            and not state.get("messages") and not state.get("facts")):
-        plan.requires_tools = True
-        fallbacks.append("requires_tools_forced_first_turn")
-    if (not plan.requires_tools and not plan.refuse and plan.intent in ("onboarding_status", "ticket_status", "subscription_review")
-            and _NOW.search(gate.top_level(state["message"]))):
-        plan.requires_tools = True
-        fallbacks.append("requires_tools_forced_live_question")
-    if plan.intent == "access_request" and not plan.refuse and gate.consent_from_message(state["message"]):
-        plan.requires_tools, plan.lookups_needed = False, []
-        fallbacks.append("go_ahead_needs_no_lookup")
-    top = gate.top_level(state["message"])
-    if (not plan.refuse and not plan.closes_topic and _SEAT.search(top)
-            and (plan.intent == "ticket_status" or (plan.intent == "policy_question" and _MONEY.search(top)))):
-        plan.intent, plan.requires_tools = "subscription_review", True
-        plan.lookups_needed = [*plan.lookups_needed, "the subscription's seat limit, active seats and annual cost"]
-        fallbacks.append("seat_question_is_subscription_review")
-    if plan.intent in ("onboarding_status", "equipment_request") and not plan.refuse:
-        if _DEVICE.search(top) and _READY.search(top):
-            plan.requires_tools = True
-            fallbacks.append("inventory_lookup_forced")
-        elif (peripheral := _PERIPHERAL.search(top)):
-            plan.requires_tools = True
-            plan.search_query = f"{peripheral.group(1).lower()} equipment eligibility policy"
-            fallbacks.append("equipment_policy_lookup_forced")
+    plan, fired = apply_forced_rules(plan, state["message"], state)
+    fallbacks += fired
     grounded = list(state.get("facts") or [])
-    if (_FREEZE.search(" ".join([state["message"], *(state.get("constraints") or []), *plan.relevant_constraints]))
-            and not plan.refuse and plan.intent != "ambiguous" and not ack and "search_documents" in LOADOUTS.get(plan.intent, ("", ()))[1]
-            and not state.get("rules") and not any("saas_renewal_freeze" in f or f == FREEZE_NOTE for f in grounded)):
-        plan.requires_tools = True
-        plan.lookups_needed = [*plan.lookups_needed, "what the Q3 SaaS renewal freeze memo says: its threshold and who must approve"]
-        fallbacks.append("freeze_memo_lookup_forced")
     _io({"message": state["message"][:300], "constraints": state.get("constraints")},
         {"intent": plan.intent, "requires_tools": plan.requires_tools, "lookups_needed": plan.lookups_needed,
          "system": plan.system_name, "subject": plan.subject_name, "closes_topic": plan.closes_topic, "refuse": plan.refuse},
@@ -154,8 +123,8 @@ async def classify(state: State, config) -> dict:
             facts = [f for f in facts if f not in gone and not (ids and not f.startswith("decision:")
                                                                    and any(i in f for i in ids))]
             closed.append(prev)
-        facts.append(f"decision: closed - {plan.closes_topic}")
-    return {"plan": plan.model_dump(), "closed": closed, "handoff": None, "decision": None, "pause_now": False, "checklist": None, "facts": _union(facts, plan.relevant_facts),
+        facts.append(f"decision: closed - {plan.closes_topic} (the user asked to treat it as resolved; no record in the system was changed)")
+    return {"plan": plan.model_dump(), "closed": closed, "handoff": None, "decision": None, "pause_now": False, "checklist": None, "facts": _union(facts, plan.relevant_facts, closed=closed, current=plan.intent),
             "constraints": _union(state.get("constraints"), plan.relevant_constraints, cap=None),
             "evidence": [], "tool_log": [], "sources": [], "rearmed": False, "error": "", "answer": "", "scope": "none", "visible": [],
             "fallbacks": fallbacks}
@@ -169,8 +138,6 @@ async def scope(state: State, config) -> dict:
     return {"scope": scope_name, "visible": visible}
 
 
-_DOC_WORDS = re.compile(r"polic|rule|threshold|handbook|document|memo|article|eligib|guideline|procedure|contract term|"
-                        r"letter|addendum|agreement|summary|statement of work|profile|\boffer\b|\bform\b", re.I)
 _PRONOUN = re.compile(r"\b(her|his|she|he|their|they|them)\b", re.I)
 
 
@@ -181,6 +148,29 @@ def _search_query(state) -> str:
     q = gate.top_level(state["message"]).strip()[:300]
     names = list(_employees(state).values())
     return f"{names[-1]} {q}" if names and _PRONOUN.search(q) else q
+
+
+_FILLER = {"and", "also", "what", "about", "how", "the", "for", "too", "it", "them", "that", "this", "those", "these", "one", "ones", "same", "ok", "okay", "then", "so"}
+
+
+def _system_name(plan, state) -> str:
+    """The system a seat question is about: the plan's, else a known name in the message, else in the facts.
+    ponytail: known names = Webex plus any `system_name=` in the facts; the graph cannot read the systems table."""
+    if plan.system_name.strip():
+        return plan.system_name.strip()
+    facts = " ".join(state.get("facts") or [])
+    known = {"Webex", *re.findall(r"system_name=([^,\]]+)", facts)}
+    top = gate.top_level(state["message"])
+    for text in (top, None, facts):
+        if text is None:
+            words = [w for w in re.findall(r"[A-Za-z]{3,}", top) if w.lower() not in _FILLER]
+            if len(re.findall(r"[A-Za-z]+", top)) <= 3 and words:
+                return words[-1]  # a short follow-up like "And Figma." names a new system the facts do not know
+            continue
+        for k in sorted(known, key=len, reverse=True):
+            if re.search(rf"\b{re.escape(k.strip())}\b", text, re.I):
+                return k.strip()
+    return ""
 
 
 def _rule_lines(state) -> list[str]:
@@ -271,6 +261,21 @@ async def gather(state: State, config) -> dict:
             fallbacks.append("tool_failed:search_documents")
             log.append({"tool": "search_documents", "args": args, "failed": True})
             ev.append({"tool": "search_documents", "args": args, "result": f"ERROR: search failed ({str(e)[:200]}). Say the document could not be searched."})
+    done_q = {str((t.get("args") or {}).get("query", "")).strip().lower()
+              for t in log if t["tool"] == "search_documents" and not t.get("rejected") and not t.get("failed")}
+    if (plan.intent == "policy_question" and len(needed) >= 2 and done_q and "search_documents" in visible and not error
+            and "forced_document_search" not in fallbacks):
+        for q in [x.strip() for x in needed[:2] if x.strip() and x.strip().lower() not in done_q]:
+            args = {"query": q[:200]}
+            fallbacks.append("listed_lookups_searched")
+            try:
+                res = await box.call("search_documents", args)
+                log.append({"tool": "search_documents", "args": args})
+                ev.append({"tool": "search_documents", "args": args, "result": res})
+                srcs += sources_of(res)
+            except Exception:  # noqa: BLE001  the first search already gave evidence
+                fallbacks.append("tool_failed:search_documents")
+                log.append({"tool": "search_documents", "args": args, "failed": True})
     if ("inventory_lookup_forced" in fallbacks and "check_asset_inventory" in visible and not error
             and not any(t["tool"] == "check_asset_inventory" and not t.get("rejected") and not t.get("failed") for t in log)):
         args = {"asset_type": _DEVICE.search(gate.top_level(state["message"])).group(1).lower()}
@@ -283,7 +288,8 @@ async def gather(state: State, config) -> dict:
             fallbacks.append("tool_failed:check_asset_inventory")
     record_tool = {"onboarding_status": "list_onboarding_tasks", "ticket_status": "list_employee_tickets"}.get(plan.intent)
     if (plan.requires_tools and record_tool and record_tool in visible and not error
-            and not any(t["tool"] == record_tool and not t.get("rejected") and not t.get("failed") for t in log)):
+            and not any(t["tool"] == record_tool and not t.get("rejected") and not t.get("failed")
+                        and re.fullmatch(r"E\d+", str((t.get("args") or {}).get("employee_id", ""))) for t in log)):
         ids = {r["employee_id"] for e in ev if e["tool"] == "get_employee" and isinstance(e["result"], list)
                for r in e["result"] if isinstance(r, dict) and r.get("employee_id")}
         if not ids and re.search(r"\b(my|me|i|i'm)\b", state["message"], re.I):
@@ -305,6 +311,20 @@ async def gather(state: State, config) -> dict:
             except Exception:  # noqa: BLE001
                 fallbacks.append(f"tool_failed:{record_tool}")
                 log.append({"tool": record_tool, "args": args, "failed": True})
+    if (plan.requires_tools and "check_software_subscription" in visible and not error
+            and (plan.intent == "subscription_review" or (plan.intent == "access_request" and plan.system_name.strip()))
+            and not any(t["tool"] == "check_software_subscription" and not t.get("rejected") and not t.get("failed") for t in log)
+            and (software := _system_name(plan, state))):
+        args = {"software": software}
+        fallbacks.append("forced_check_software_subscription")
+        try:
+            res = await box.call("check_software_subscription", args)
+            log.append({"tool": "check_software_subscription", "args": args})
+            ev.append({"tool": "check_software_subscription", "args": args, "result": res})
+            srcs += sources_of(res)
+        except Exception:  # noqa: BLE001
+            fallbacks.append("tool_failed:check_software_subscription")
+            log.append({"tool": "check_software_subscription", "args": args, "failed": True})
     if ("freeze_memo_lookup_forced" in fallbacks and "search_documents" in visible and not error
             and not any("saas_renewal_freeze" in x for x in srcs)):
         args = {"query": "Q3 SaaS renewal freeze approval threshold", "corpus": "internal_memos"}
@@ -431,8 +451,11 @@ async def answer(state: State, config) -> dict:
     rules = {r["name"]: r for r in [*(state.get("rules") or []), *extract_rules(evid)]}
     state = {**state, "rules": list(rules.values())}
     fallbacks = list(state.get("fallbacks") or [])
+    if unparsed_memo(evid):
+        fallbacks.append("freeze_rule_not_parsed")
+        get_client().update_current_span(level="WARNING", status_message="the freeze memo was read but no approval rule could be parsed from it")
     status = final_status(error=bool(state["error"]), clarify=plan.intent == "ambiguous", refuse=plan.refuse,
-                          action_unreleased=plan.intent == "access_request")
+                          action_unreleased=plan.intent == "access_request" and bool(state.get("handoff") or state.get("decision") or state.get("pending")))
     if amb:
         status = final_status(error=False, clarify=True, refuse=False, action_unreleased=False)
         text = f"Which {amb[0]} do you mean: " + " or ".join(f"{n} ({i})" for i, n in amb[1]) + "? Please give the full name or employee id."
@@ -456,8 +479,17 @@ async def answer(state: State, config) -> dict:
                 f"Evidence:\n{ev_text}\n\nQuestion:\n{gate.without_quotes(state['message'])}")
         if state.get("handoff"):
             body += (f"\n\nA handoff to the Webex workflow was recorded as PENDING for {state['handoff']['subject_employee_id']} "
-                     f"({state['handoff']['system']}). It is not filed, approved or granted.")
+                     f"({state['handoff']['system']}). Say it is recorded as a pending handoff and that nothing is filed, approved or granted yet; "
+                     "do not say it has not been filed and is also pending.")
         text = llm.complete([{"role": "user", "content": body}], ANSWER_SYSTEM.format(status=status), max_tokens=700)
+        fix = reask_instruction(gate.without_quotes(state["message"]), text, has_expansion_approval(evid), bool(plan.closes_topic),
+                              [r["threshold_usd"] for r in rules.values()])
+        if fix:
+            fallbacks.append("answer_reasked")
+            again = llm.complete([{"role": "user", "content": body}, {"role": "assistant", "content": text}, {"role": "user", "content": fix}],
+                                 ANSWER_SYSTEM.format(status=status), max_tokens=700)
+            text = again.strip() or text
+        text = plain_field_names(text)
     if plan.intent != "ambiguous" and status != "failed":
         allowed = set(state.get("sources") or []) | set(re.findall(r"\[((?:db:|documents/)[^\]]+)\]", " ".join(state.get("facts") or [])))
         allowed |= {str(p["source"]) for e in evid for p in (e["result"] if isinstance(e["result"], list) else [])
@@ -478,6 +510,9 @@ async def answer(state: State, config) -> dict:
         added = [x for c in typed.claims for x in c.added_by_code]
         if added or typed.uncited:
             _meta(citations_added_by_code=added, uncited_claims=typed.uncited[:5])
+        text = flag_uncited(text, typed)
+    if plan.closes_topic and "closed" not in text.lower():
+        text += f' Noted: I will treat "{plan.closes_topic}" as closed for this conversation; no record in the system was changed.'
     if h and "pending" not in text.lower():
         text += f" The {h['system']} access request for {h['subject_employee_id']} is pending; it is not filed, approved or in effect yet."
     dec = state.get("decision")
@@ -497,7 +532,7 @@ async def answer(state: State, config) -> dict:
     _io({"evidence_items": len(evid), "handoff": bool(h)}, {"answer": text[:400], "status": status})
     cl = checklist.build(evid)
     return {"answer": text, "status": status, "fallbacks": fallbacks, "checklist": cl.model_dump() if cl else None, "facts": _union(state.get("facts"), [*(FREEZE_NOTE for _ in [0] if any("saas_renewal_freeze" in x for e in evid for x in sources_of(e["result"]))),
-                                                  *(f"{plan.intent}: {f}" for f in row_facts(evid))]), "rules": state["rules"],
+                                                  *(f"{plan.intent}: {f}" for f in row_facts(evid))], closed=state.get("closed") or (), current=plan.intent), "rules": state["rules"],
             "messages": [{"role": "user", "content": state["message"], "intent": plan.intent},
                          {"role": "assistant", "content": text, "intent": plan.intent}]}
 
@@ -531,6 +566,9 @@ def resume_text(rid: str, r: dict) -> str:
     if r["released"]:
         return (f"The recorded approvals ({', '.join(sorted(r['approvals']))}) are approved, so request {rid} is released to IT. "
                 "No seat has been assigned: IT still has to assign one once capacity exists.")
+    no = ", ".join(k for k, v in r["approvals"].items() if v == "rejected")
+    if no:
+        return f"Request {rid} was rejected by {no}. Nothing has been released."
     waiting = ", ".join(k for k, v in r["approvals"].items() if v != "approved")
     return f"Request {rid} is still waiting on {waiting}. Nothing has been released."
 

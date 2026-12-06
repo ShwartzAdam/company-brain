@@ -168,5 +168,25 @@ async def release_pending_check(box, p: dict) -> bool:
     return bool(s) and all(v == "approved" for v in s.values())
 
 
+async def adecide_approval(caller_id: str, approval_id: str, decision: str, as_of: str, conversation_id: str = "ui-approval") -> dict:
+    async with mcp_client.open_toolbox(caller_id) as box:
+        box.ctx = {"as_of": as_of, "conversation_id": conversation_id, "request_id": f"{conversation_id}:{approval_id}"}
+        return (await box.call("decide_approval", {"approval_id": approval_id, "decision": decision}, scope="write"))[0]
+
+
+async def alist_my_approvals(caller_id: str, as_of: str) -> list[dict]:
+    async with mcp_client.open_toolbox(caller_id) as box:
+        box.ctx = {"as_of": as_of, "conversation_id": "ui-approval", "request_id": "ui-approval:list"}
+        return await box.call("list_my_approvals", {})
+
+
+def decide_approval(*a, **kw) -> dict:
+    return asyncio.run(adecide_approval(*a, **kw))
+
+
+def list_my_approvals(*a, **kw) -> list[dict]:
+    return asyncio.run(alist_my_approvals(*a, **kw))
+
+
 def resume_pending(*a, **kw) -> TurnResult:
     return asyncio.run(aresume_pending(*a, **kw))

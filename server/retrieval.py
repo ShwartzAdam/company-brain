@@ -1,3 +1,4 @@
+import functools
 import json
 import re
 
@@ -26,9 +27,14 @@ def _filters(caller_id: str, corpus: str | None, extra: list | None = None) -> l
     return must + (extra or [])
 
 
+@functools.lru_cache(maxsize=256)
+def embed_query(text: str) -> list[float]:
+    return llm.embed(text)
+
+
 def build_body(query: str, caller_id: str, k: int, corpus: str | None, extra: list | None = None) -> dict:
     must = _filters(caller_id, corpus, extra)
-    knn = {"vector": llm.embed(query), "k": k}
+    knn = {"vector": embed_query(query), "k": k}
     if must:
         knn["filter"] = {"bool": {"must": must}}
     return {"size": k, "query": {"knn": {"vector": knn}}, "_source": SRC}
@@ -95,7 +101,8 @@ def _known_systems(q, caller_id: str) -> list[str]:
             if f:
                 body["query"] = {"bool": {"filter": f}}
             _SYSTEMS[key] = [b["key"] for b in q(body, raw=True)["aggregations"]["s"]["buckets"]]
-        except Exception:
+        except Exception as e:  # noqa: BLE001  per-system candidates are optional; say so in the trace instead of hiding it
+            get_client().update_current_span(level="WARNING", status_message=f"known-systems lookup failed, per-system candidates skipped: {e}"[:300])
             return []
     return _SYSTEMS[key]
 
