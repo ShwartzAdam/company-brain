@@ -348,3 +348,61 @@ def test_the_optional_driver_runs_three_cases_one_trace_each_and_leaves_the_requ
         ("webex_renewal_approved", "completed", "record"), ("webex_renewal_conditional", "needs_human", "human"),
         ("webex_renewal_ambiguous", "needs_human", "human")]
     assert rs.EXPECTED == {"maya": 20, "webex": 7} and "renewal" not in rs.REQUIRED
+
+
+# --- audit fixes (issue #57) ----------------------------------------------------------------------------------------
+def test_a_reject_after_the_approve_blocks_until_the_supplier_email_has_gone_out(w):
+    w.schedule()
+    w.event("IA-WEBEX-APPROVE-001"), w.event("FC-WEBEX-CLEAR-001"), w.event("SR-WEBEX-REVIEW-001", D3)
+    assert w.n_out("provider_request") == 1   # sent: too late to revoke, the late reject is ignored
+    assert w.event("IA-WEBEX-REJECT-001")["outcome"] == "ignored" and w.n_out("provider_request") == 1
+
+
+def test_a_reject_arriving_before_the_preconditions_complete_revokes_the_approval(w):
+    w.schedule()
+    w.event("IA-WEBEX-APPROVE-001")
+    assert w.event("IA-WEBEX-REJECT-001")["outcome"] == "applied"
+    w.event("FC-WEBEX-CLEAR-001"), w.event("SR-WEBEX-REVIEW-001")
+    assert w.run()[1] == "needs_human" and w.n_out("provider_request") == 0
+    assert w.event("IA-WEBEX-REJECT-001")["replayed"] and w.event("IA-WEBEX-APPROVE-001")["replayed"]
+    assert w.run()[1] == "needs_human" and w.n_out("provider_request") == 0
+
+
+def test_decision_request_states_the_increment_against_the_q3_threshold(w):
+    w.schedule()
+    body = w.q("SELECT body FROM renewal_outbox WHERE kind = 'decision_request'")[0][0]
+    assert "USD 3600" in body and f"USD {config.Q3_APPROVAL_THRESHOLD}" in body and "below it" in body and "AP002" not in body
+
+
+def test_an_increment_over_the_threshold_needs_finance_even_without_an_open_approval_row(w):
+    w.schedule()
+    c = sqlite3.connect(w.db)
+    c.execute("DELETE FROM approvals WHERE request_type = 'subscription_expansion'")
+    c.execute("UPDATE contracts SET annual_cost = 10000 WHERE contract_id = 'C001'")   # increment 12,000 > 7,500
+    c.commit(), c.close()
+    w.event("IA-WEBEX-APPROVE-001"), w.event("SR-WEBEX-REVIEW-001")
+    assert w.n_out("provider_request") == 0 and "finance_approval" in w.run()[2]
+
+
+def test_ambiguous_renewal_terms_are_escalated_to_finance_not_renewed_as_is(w):
+    cases = {k["contract_id"]: k for k in w.schedule()["cases"]}
+    k = cases["C017"]
+    assert k["recommendation"] == "escalate" and "Finance" in k["next_action"] and "Ambiguous" in k["reason"]
+
+
+# --- AC-11: a reviewer can tell the seven things apart, each with its evidence --------------------------------------
+def test_ac11_each_stage_of_the_webex_case_is_a_separate_recorded_fact(w):
+    w.go()
+    w.reply("webex_renewal_approved")
+    w.schedule(D21)
+    recommendation = w.q("SELECT recommendation, rationale, proposed_scope FROM renewal_runs")[0]     # the system's view
+    approval = w.q("SELECT decision, actor_id, approved_scope FROM renewal_decisions")[0]              # a human's decision
+    clearances = {r[0] for r in w.q("SELECT kind FROM renewal_clearances")}                            # specialist clearances
+    sent = w.q("SELECT body FROM renewal_outbox WHERE kind = 'provider_request'")                      # the request actually sent
+    agreement = w.q("SELECT confirmation_id, status FROM renewal_agreements")[0]                       # the supplier's confirmation
+    applied = w.q("SELECT before, after FROM renewal_applied")[0]                                      # the effective change
+    notice = w.q("SELECT recipient FROM renewal_outbox WHERE kind = 'blocker_changed'")                # the communication
+    assert recommendation[0] == "expand" and recommendation[1] and recommendation[2]
+    assert all(approval) and clearances == {"finance", "security"} and len(sent) == 1
+    assert agreement[0] == "RX-WEBEX-2026-8841" and notice == [("E010",)]
+    assert applied[0] != applied[1]                                                                    # before and after kept
