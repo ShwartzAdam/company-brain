@@ -101,7 +101,7 @@ caller (scripts/ui.py, scripts/ask.py, tests, evals)
 
 standalone, outside the agent and graph:
   vendor/extract.py   -> brain/llm.py only, writes nothing
-  renewal/            -> brain/llm.py for the supplier reply, its own SQLite file
+  renewal/            -> brain/llm.py for the supplier reply, state/brain.db by default (--temp-db for a copy)
 ```
 
 ### 3.3 Folder layout
@@ -115,7 +115,7 @@ The folders are the rules. `tests/test_agent.py::test_graph_side_modules_never_t
 | `brain/webex/` | `webex.py`, `handoff.py`, `gate.py`: the write path | only application code records an action |
 | `server/` | MCP server, `tools.py`, `db.py`, retrieval, ingest, OpenSearch client | data stays behind the MCP boundary |
 | `vendor/` | optional Workflow 3 (Vendor): standalone extractor | imports `brain.llm` and nothing else from `brain` |
-| `renewal/` | optional Workflow 4 (Renewal): standalone, no agent, no graph, no MCP caller | runs on its own database file |
+| `renewal/` | optional Workflow 4 (Renewal): standalone, no agent, no graph, no MCP caller | runs on state/brain.db by default; `--temp-db` for an isolated copy |
 | `evals/` | replays, checks, judges, the submission runner, result files in `evals/results/` | our checks are read as part of the submission |
 | `tests/` | offline tests (they never call Bedrock) | |
 | `scripts/` | `check_services.py`, `ingest.py`, `ask.py`, `ui.py` (Streamlit demo), `secret_scan.sh` | |
@@ -246,9 +246,9 @@ Built in `brain/webex/webex.py` (workflow and typed `AccessDecision`), `brain/we
 
 ### 5.5 Renewal (optional)
 
-`renewal/` is a scheduled, non-chat process. It never imports `brain.graph` or `brain.agent` (`test_renewal_does_not_import_the_agent_or_the_graph`) and every entry point takes a `db_path`. By default it runs on **its own seeded database file** (the NovaOps world plus the `renewal_*` tables in `renewal/store.py`), so Maya and Webex data is never touched. With `--live-db` (`python evals/run_submission.py --dry-run --renewal --live-db`) it runs on `state/brain.db` instead, reseeded before each case, with the approved case last: the real SUB001 seat limit goes 40 to 50, so Webex answers with the new limit afterwards. Run the required 27 traces before it, or restore the seed with `python -c "from server import db; db.reset_db()"`. It is not part of the required 27 traces.
+`renewal/` is a scheduled, non-chat process. It never imports `brain.graph` or `brain.agent` (`test_renewal_does_not_import_the_agent_or_the_graph`) and every entry point takes a `db_path`. By default `python evals/run_submission.py --renewal` runs on the real `state/brain.db` (the NovaOps world plus the `renewal_*` tables in `renewal/store.py`), reseeded before each case, with the approved case last: the real SUB001 seat limit goes 40 to 50, so Webex answers with the new limit afterwards. `--temp-db` runs on an isolated temp copy instead, so Maya and Webex data is never touched. Run the required 27 traces before it, or restore the seed with `python -c "from server import db; db.reset_db()"`. It is not part of the required 27 traces.
 
-**Why its own database.** The spec says Renewal shares the database with the agent. By default it runs on its own seeded file instead, because the approved case raises `SUB001`'s seat limit from 40 to 50 on the effective date, which would change Webex answers and the required 27 traces. `--live-db` runs it on the shared `state/brain.db` (reseeded before each case), which is the spec's reading. `vendor/extract.py` uses no database at all: it makes one model call and writes nothing.
+**Why `--temp-db` exists.** The spec says Renewal shares the database with the agent, so that is the default. The approved case raises `SUB001`'s seat limit from 40 to 50 on the effective date, which would change Webex answers and the required 27 traces, so `--temp-db` gives an isolated copy for runs that must not touch `state/brain.db`. `vendor/extract.py` uses no database at all: it makes one model call and writes nothing.
 
 - **Entry points** (plain functions, `as_of` is always an argument): `run_schedule`, `handle_event`, `handle_provider_reply` in `renewal/flow.py`.
 - **Ports**: `NotificationAdapter` and `ProviderEmailAdapter` (`renewal/ports.py`). The mocks write every message to `renewal_outbox` (delivery status `sent` or `uncertain`; an unconfirmed delivery is never reported as sent), read events from `internal_approval_events.jsonl`, and return a reply by fixture id or seed.

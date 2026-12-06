@@ -209,7 +209,7 @@ def verify(rows) -> list[str]:
 RENEWAL_CASES = ("webex_renewal_approved", "webex_renewal_conditional", "webex_renewal_ambiguous")
 
 
-def renewal_run(dry: bool, environment: str, live_db: bool = False) -> list[dict]:
+def renewal_run(dry: bool, environment: str, temp_db: bool = False) -> list[dict]:
     if dry:
         os.environ["LANGFUSE_TRACING_ENABLED"] = "false"
     else:
@@ -222,8 +222,9 @@ def renewal_run(dry: bool, environment: str, live_db: bool = False) -> list[dict
         llm.set_backend(renewal_dry.Honest())
     rows = []
     cases = RENEWAL_CASES
+    live_db = not temp_db
     if live_db:
-        # live: each case starts from a freshly seeded state/brain.db; the approved case runs last so the real record ends at 50 seats
+        # default: each case starts from a freshly seeded state/brain.db; the approved case runs last so the real record ends at 50 seats
         from brain import config
         from server import db
         cases = RENEWAL_CASES[::-1]
@@ -256,7 +257,7 @@ def main():
     ap.add_argument("--optional", action="store_true", help="also run the optional Vendor workflow (3 more traces: 30). The required 27 are unchanged")
     ap.add_argument("--no-verify", action="store_true")
     ap.add_argument("--items", nargs="*", help="only these item ids (a partial run: never counted as the 27, never written to SUBMISSION.md)")
-    ap.add_argument("--live-db", action="store_true", help="with --renewal: run on state/brain.db (reseeded per case) instead of a temp copy, so Webex sees the new seat limit afterwards")
+    ap.add_argument("--temp-db", action="store_true", help="with --renewal: run on an isolated temp copy instead of the real state/brain.db (which is the default, reseeded per case, approved case last, so Webex sees the new seat limit afterwards)")
     ap.add_argument("--renewal", action="store_true", help="run the optional Renewal cases instead of the required 27 "
                     "(results go to evals/results/renewal-*.json; the required path is untouched)")
     a = ap.parse_args()
@@ -264,7 +265,7 @@ def main():
         env = "submission" if a.submit else "rehearsal"
         out = ROOT / "evals" / "results" / f"renewal-{'dry' if a.dry_run else env}.json"
         out.parent.mkdir(exist_ok=True)
-        rows = renewal_run(a.dry_run, env, a.live_db)
+        rows = renewal_run(a.dry_run, env, a.temp_db)
         out.write_text(json.dumps(rows, indent=1))
         print(f"{len(rows)} renewal traces -> {out.name} (not scored by score_traces: it reads agent turns)")
         return
